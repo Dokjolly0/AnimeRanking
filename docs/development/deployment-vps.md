@@ -72,7 +72,8 @@ Aggiungere il blocco `alexviolatto.dev` (o modificarlo se esiste già) mantenend
 ```caddyfile
 alexviolatto.dev {
 	route {
-		handle_path /anime-ranking/api/* {
+		handle /anime-ranking/api/* {
+			uri strip_prefix /anime-ranking
 			header {
 				Strict-Transport-Security "max-age=31536000; includeSubDomains"
 				X-Content-Type-Options "nosniff"
@@ -82,7 +83,8 @@ alexviolatto.dev {
 			reverse_proxy 127.0.0.1:10010
 		}
 
-		handle_path /anime-ranking/admin/* {
+		handle /anime-ranking/admin/* {
+			uri strip_prefix /anime-ranking
 			header {
 				Strict-Transport-Security "max-age=31536000; includeSubDomains"
 				X-Content-Type-Options "nosniff"
@@ -92,7 +94,8 @@ alexviolatto.dev {
 			reverse_proxy 127.0.0.1:10010
 		}
 
-		handle_path /anime-ranking/static/* {
+		handle /anime-ranking/static/* {
+			uri strip_prefix /anime-ranking
 			header {
 				Strict-Transport-Security "max-age=31536000; includeSubDomains"
 				X-Content-Type-Options "nosniff"
