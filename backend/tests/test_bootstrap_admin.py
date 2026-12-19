@@ -4,6 +4,7 @@ import io
 import sys
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
@@ -44,6 +45,10 @@ def test_bootstrap_creates_first_superuser_without_default_credentials(monkeypat
     assert owner.status == User.Status.ACTIVE
     assert owner.check_password(STRONG_PASSWORD)
     assert "Super Admin creato" in out.getvalue()
+    email_address = EmailAddress.objects.get(user=owner)
+    assert email_address.email == "owner@example.com"
+    assert email_address.primary is True
+    assert email_address.verified is True
 
 
 def test_bootstrap_refuses_second_superuser_without_force(monkeypatch) -> None:

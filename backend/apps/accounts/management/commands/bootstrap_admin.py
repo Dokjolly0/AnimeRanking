@@ -99,6 +99,14 @@ class Command(BaseCommand):
                 display_name=candidate.display_name,
                 status=User.Status.ACTIVE,
             )
+            # django-allauth richiede un indirizzo email verificato per abilitare MFA.
+            from allauth.account.models import EmailAddress
+
+            EmailAddress.objects.update_or_create(
+                user=superuser,
+                email=superuser.email,
+                defaults={"primary": True, "verified": True},
+            )
 
         self.stdout.write(
             self.style.SUCCESS(

@@ -1,8 +1,9 @@
 # ADR-0002 — Autenticazione, sessioni, MFA e logout
 
-- **Stato:** Accettata (dettagli M0 da verificare)
+- **Stato:** Accettata
 - **Data:** 2026-12-19
 - **Decisione collegata:** §3.5, §12.1, §16 di [`plan.md`](../../plan.md)
+- **Esito verifica M0:** `django-allauth` 65.23.2, client browser headless montato sotto `/api/v1/auth/browser/v1/`; flusso login → 2FA → sessione DB, logout corrente/globale e protezione Django Admin verificati con test automatici. Per la v0.1 `MFA_REAUTHENTICATION_REQUIRED = False` limita l'attivazione TOTP al solo flusso già autenticato (da rivalutare quando ci sarà una UI di reautenticazione completa).
 
 ## Contesto
 

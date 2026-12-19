@@ -52,10 +52,16 @@ backend/
 
 Variabili lette da `base.py`: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL`, `APP_BASE_URL`, `CATALOG_PROVIDER`, `REGISTRATION_MODE`, `LOG_LEVEL`. Per il bootstrap: `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (solo automazione/test; in produzione preferire il prompt interattivo).
 
-## API esistenti (fondazione)
+## API esistenti
 
 - `GET /api/v1/health/live` — `200 {"status":"ok"}`, pubblico, non tocca il database.
 - `GET /api/v1/health/ready` — verifica `SELECT 1` sul database; `200 {"status":"ok"}` oppure `503 {"status":"unavailable"}`, senza dettagli interni.
+- `GET /api/v1/me` — profilo dell'utente autenticato (`401` senza sessione).
+- Autenticazione, MFA, logout e logout-all: vedi [`auth.md`](auth.md).
+
+## Auth in sintesi
+
+Stack: Django + `django-allauth` headless (client browser), sessioni DB, CSRF, MFA TOTP. Dettagli, endpoint e flussi in [`docs/development/auth.md`](auth.md). Django Admin è protetto dallo stesso flusso MFA: il login nativo `/admin/login/` è disabilitato/rediretto e `has_permission` richiede `is_staff` + MFA attiva.
 
 ## Utente custom e ruoli
 

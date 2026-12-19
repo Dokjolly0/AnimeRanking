@@ -30,6 +30,7 @@ anime-rank/
 - [`docs/README.md`](docs/README.md) — indice documentazione e processo ADR
 - [`docs/adr/README.md`](docs/adr/README.md) — decisioni architetturali
 - [`docs/development/backend.md`](docs/development/backend.md) — setup e test backend
+- [`docs/development/auth.md`](docs/development/auth.md) — autenticazione, sessioni, MFA, logout e protezione Django Admin
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend
 - [`docs/development/deployment.md`](docs/development/deployment.md) — Docker Compose, Caddy, variabili d'ambiente e avvio
 - [`plan.md`](plan.md) — specifica completa

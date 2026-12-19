@@ -3,7 +3,7 @@
 | ID | Titolo | Stato | Data |
 |---|---|---|---|
 | [0001](0001-architecture-and-stack.md) | Architettura e stack definitivo | Accettata | 2026-12-19 |
-| [0002](0002-auth-sessions-mfa.md) | Autenticazione, sessioni, MFA e logout | Accettata (dettagli M0 da verificare) | 2026-12-19 |
+| [0002](0002-auth-sessions-mfa.md) | Autenticazione, sessioni, MFA e logout | Accettata | 2026-12-19 |
 | [0003](0003-native-django-roles.md) | Ruoli e permessi con auth nativa Django | Accettata | 2026-12-19 |
 | [0004](0004-signed-pagination-cursor.md) | Cursore di paginazione keyset firmato | Accettata | 2026-12-19 |
 | [0005](0005-rate-limiting.md) | Rate limiting con contatori su PostgreSQL | Proposta | 2026-12-19 |
