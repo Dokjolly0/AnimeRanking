@@ -6,7 +6,7 @@ Questa cartella raccoglie la documentazione operativa e le decisioni architettur
 
 - [`adr/`](adr/README.md) — Architecture Decision Records: decisioni accettate, proposte e sostituzioni.
 - `development/` — guide di sviluppo, test e convenzioni (aggiunte progressivamente con i task).
-- `operations/` — deployment, backup, restore e troubleshooting (aggiunte con i task M5).
+- `operations/` — procedure operative: [`backup.md`](operations/backup.md) (backup cifrato, chiave separata, restore-check su DB isolato).
 
 ## Processo ADR
 

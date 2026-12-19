@@ -1,0 +1,63 @@
+# Backup, cifratura e restore-check (operations)
+
+Procedure operative per `plan.md` §18.4. Script: `scripts/backup/backup_postgres.py` e `scripts/backup/restore_check.py` (solo libreria standard Python 3.11+, richiedono nel PATH `pg_dump`, `pg_restore`, `psql` e, per la cifratura, `age` oppure `gpg`). Non è previsto alcun endpoint web di restore.
+
+## Principi
+
+- Dump PostgreSQL **giornaliero** e prima di ogni aggiornamento/migrazione importante, con formato custom `pg_dump`.
+- **Chiave separata dal backup:** lo script di backup usa solo la chiave pubblica/recipient (`--recipient`); la chiave privata di decifratura non viene mai letta né salvata dallo script di backup e va custodita fuori dal server/bucket dei backup (secret manager o custodia dell'operatore). La copia off-site è protetta con permessi minimi.
+- La password del database non compare mai negli argomenti dei processi né nei manifest/report: viene passata a `pg_dump`/`pg_restore`/`psql` tramite variabili d'ambiente `PGPASSWORD` derivate da `DATABASE_URL`.
+- Retention suggerita: 7 giornalieri + 4 settimanali, da adattare a capacità e privacy; rimuovere i backup oltre retention solo dopo aver verificato l'ultimo restore-check riuscito.
+- I backup dei dati propri sono distinti dalla cache provider; rispettare i termini del provider per i metadati esterni.
+
+## Backup cifrato
+
+```powershell
+# esempi (variabili d'ambiente o argomenti)
+$env:DATABASE_URL = "postgresql://animerank:<password>@db:5432/animerank"
+$env:BACKUP_DIR = "D:\backups\animerank"
+$env:BACKUP_ENCRYPTION = "age"
+$env:BACKUP_RECIPIENT = "age1..."   # chiave PUBBLICA age (o recipient gpg)
+python scripts\backup\backup_postgres.py
+```
+
+Equivalente con argomenti: `--database-url`, `--output-dir`, `--encryption age|gpg|none`, `--recipient`, `--allow-plaintext` (necessario per `none`: solo sviluppo/test), `--pg-dump`, `--age-binary`, `--gpg-binary`, `--timestamp` (test).
+
+Passi eseguiti dallo script:
+
+1. `pg_dump --format=custom --no-owner --no-privileges --file <temp.dump>` in una directory temporanea; se il dump è assente/vuoto → errore.
+2. Cifratura: `age -r <recipient> -o <final>.dump.age <temp.dump>` oppure `gpg --batch --yes --trust-model always --encrypt --recipient <recipient> --output <final>.dump.gpg <temp.dump>`; con `none --allow-plaintext` copia il dump in chiaro (solo dev).
+3. Scrittura del manifest `animerank-<timestamp><suffisso>.manifest.json`: `schemaVersion`, `createdAt`, `filename`, `encrypted`, `encryption`, `sha256` del file finale, `sizeBytes`, `format: "pg_dump-custom"`, `database: {host, port, name}` (senza credenziali).
+4. In caso di errore: codice di uscita `1`, rimozione di eventuali file parziali, dump temporaneo eliminato.
+
+Esecuzione schedulata (cron dell'host, nessun worker dedicato):
+
+```cron
+# Linux — ogni giorno alle 03:15
+15 3 * * * cd /srv/animerank && /srv/animerank/.venv/bin/python scripts/backup/backup_postgres.py >> /var/log/animerank-backup.log 2>&1
+```
+
+Su Windows usare Task Scheduler con `python.exe` e lo script come argomento, memorizzando `DATABASE_URL`/`BACKUP_RECIPIENT` in variabili macchina o un file protetto, non in chiaro nei log.
+
+## Restore-check su database isolato
+
+```powershell
+$env:RESTORE_TARGET_DATABASE_URL = "postgresql://animerank:<password>@localhost:5432/animerank_restore_check"
+python scripts\backup\restore_check.py `
+  --backup D:\backups\animerank\animerank-20261219T031500Z.dump.age `
+  --encryption age `
+  --identity-file C:\keys\animerank-age-identity.txt `
+  --report D:\restore-checks\2026-12-19.json
+```
+
+- **Protezione del target:** il nome del database target deve contenere `restore`, `check` o `test`; altrimenti lo script si rifiuta di procedere salvo `--allow-any-database` esplicito. Il target deve essere un database isolato di verifica, mai la produzione.
+- Passi: decifratura in directory temporanea (`age -d -i <identity>` oppure `gpg --decrypt`), `pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error --dbname <target> <temp.dump>`, controlli via `psql`.
+- **Controlli eseguiti:** conteggi `users`, `anime`, `user_anime`, `anime_titles` (solo lettura, senza esporre contenuti) e integrità: `user_anime` senza utente, `user_anime` senza anime, `anime_titles` senza anime, voti `score_tenths` fuori scala 10–100 (tutti devono essere `0`).
+- **Report JSON** (default `<backup>.restore-check.json` o `--report`): `schemaVersion`, `checkedAt`, `backup`, `target: {host, port, name}` (senza password), `status: "ok" | "failed"`, `checks: [{name, ok, value}]`, `counts`; in caso di errore `error` e codice di uscita `1`.
+- Cadenza suggerita: almeno **trimestrale e prima di ogni rilascio maggiore**; esito, data e durata vanno registrati. Un backup mai ripristinato non è considerato valido.
+- Obiettivi RPO 24 h / RTO 2–4 h da verificare con prova pratica sul proprio host, non garantiti a priori.
+
+## Verifica eseguita in questo task
+
+- Test unitari in `tests/test_backup_scripts.py` con `subprocess`/`shutil.which` simulati: parsing URL/env PG senza password in chiaro, dump+manifest age con sha256, rifiuto del backup in chiaro senza flag esplicito, backup in chiaro di sviluppo, fallimento senza file parziali, restore-check riuscito su DB isolato con report e conteggi, rilevamento di fallimento di integrità, rifiuto di target non isolato.
+- **Non** sono stati eseguiti `pg_dump`/`age`/`pg_restore` reali in questo ambiente (Docker/PostgreSQL non attivo e binari `age`/`gpg` non presenti): la prova end-to-end con database di test va eseguita sull'host di produzione/staging prima del primo utilizzo.
