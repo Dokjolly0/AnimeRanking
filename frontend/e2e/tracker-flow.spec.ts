@@ -161,6 +161,35 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
   await page.getByRole("button", { name: "Azzera filtri" }).first().click();
   await expect(page.getByRole("link", { name: "Romance E2E Uno" })).toBeVisible();
 
+  // 5b. Collezioni v0.3: creazione di un ranking manuale, aggiunta e riordino accessibile.
+  await page.getByRole("link", { name: "Collezioni", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Collezioni", level: 1 })).toBeVisible();
+  await page.getByLabel("Nome").fill("Top E2E");
+  await page.getByLabel("Descrizione (opzionale)").fill("Ranking manuale end-to-end");
+  await page.getByRole("button", { name: "Crea collezione" }).click();
+  await expect(page).toHaveURL(/\/collections\/\d+$/);
+  await expect(page.getByRole("heading", { name: "Top E2E", level: 1 })).toBeVisible();
+  await expect(page.getByText("Versione 1")).toBeVisible();
+  for (const title of ["Romance E2E Uno", "Romance E2E Due"]) {
+    await page.getByLabel("Cerca un anime nel catalogo").fill(title);
+    await page.getByRole("button", { name: "Cerca" }).click();
+    await expect(page.getByRole("button", { name: "Aggiungi", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Anime aggiunto alla collezione." }),
+    ).toBeVisible();
+    await expect(
+      page
+        .locator('section[aria-labelledby="titolo-ordine-manuale"] ol li')
+        .filter({ hasText: title }),
+    ).toHaveCount(1);
+  }
+  await expect(page.getByText("Versione 3")).toBeVisible();
+  await page.getByRole("button", { name: "Sposta su Romance E2E Due" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Ordine aggiornato." })).toBeVisible();
+  await expect(page.getByText("Versione 4")).toBeVisible();
+  await expect(page.locator("ol li").first()).toContainText("Romance E2E Due");
+
   // 6. Ranking: personale e poi esterno, con scope dichiarato.
   await page.getByRole("link", { name: "Ranking", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ranking", level: 1 })).toBeVisible();

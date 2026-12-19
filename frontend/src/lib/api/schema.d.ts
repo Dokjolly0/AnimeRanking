@@ -132,6 +132,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Collections View */
+        get: operations["api_collections_list_collections_view"];
+        put?: never;
+        /** Create Collection View */
+        post: operations["api_collections_create_collection_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{collection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Collection View */
+        get: operations["api_collections_get_collection_view"];
+        put?: never;
+        post?: never;
+        /** Delete Collection View */
+        delete: operations["api_collections_delete_collection_view"];
+        options?: never;
+        head?: never;
+        /** Update Collection View */
+        patch: operations["api_collections_update_collection_view"];
+        trace?: never;
+    };
+    "/api/v1/collections/{collection_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Collection Item View */
+        post: operations["api_collections_add_collection_item_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{collection_id}/items/{anime_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Collection Item View */
+        delete: operations["api_collections_remove_collection_item_view"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{collection_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder Collection View */
+        put: operations["api_collections_reorder_collection_view"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{collection_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Collection Results View */
+        get: operations["api_collections_collection_results_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard": {
         parameters: {
             query?: never;
@@ -521,6 +626,121 @@ export interface components {
             /** Titleoriginal */
             titleOriginal: string;
         };
+        /** CollectionCreateRequest */
+        CollectionCreateRequest: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Filterconfig */
+            filterConfig?: {
+                [key: string]: unknown;
+            } | null;
+            kind: components["schemas"]["Kind"];
+            /** Name */
+            name: string;
+            /** @default PRIVATE */
+            visibility: components["schemas"]["Visibility"];
+        };
+        /** CollectionItemAddRequest */
+        CollectionItemAddRequest: {
+            /** Animeid */
+            animeId: number;
+            /** Version */
+            version: number;
+        };
+        /** CollectionItemOut */
+        CollectionItemOut: {
+            anime: components["schemas"]["AnimeSummary"];
+            /** Animeid */
+            animeId: number;
+            /** Position */
+            position: number;
+        };
+        /** CollectionOrderRequest */
+        CollectionOrderRequest: {
+            /** Animeids */
+            animeIds?: number[];
+            /** Version */
+            version: number;
+        };
+        /** CollectionOut */
+        CollectionOut: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Description */
+            description: string;
+            /** Filterconfig */
+            filterConfig?: {
+                [key: string]: unknown;
+            } | null;
+            /** Id */
+            id: number;
+            /** Itemcount */
+            itemCount: number;
+            /** Items */
+            items?: components["schemas"]["CollectionItemOut"][];
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+            /** Visibility */
+            visibility: string;
+        };
+        /** CollectionResultsResponse */
+        CollectionResultsResponse: {
+            /** Collectionid */
+            collectionId: number;
+            /** Criterionkey */
+            criterionKey?: string | null;
+            /** Criterionlabel */
+            criterionLabel?: string | null;
+            /** Items */
+            items: components["schemas"]["RankingItemOut"][];
+            /** Name */
+            name: string;
+            /** Nextcursor */
+            nextCursor?: string | null;
+            /** Scope */
+            scope: string;
+            scoreScale: components["schemas"]["ScoreScale"];
+            /** Source */
+            source: string;
+            /** Total */
+            total: number;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
+        /** CollectionUpdateRequest */
+        CollectionUpdateRequest: {
+            /** Description */
+            description?: string | null;
+            /** Filterconfig */
+            filterConfig?: {
+                [key: string]: unknown;
+            } | null;
+            /** Name */
+            name?: string | null;
+            /** Version */
+            version: number;
+            visibility?: components["schemas"]["Visibility"] | null;
+        };
         /** DashboardCounts */
         DashboardCounts: {
             /** Completed */
@@ -584,6 +804,35 @@ export interface components {
             /** Internalid */
             internalId: number;
         };
+        /** ExportCollection */
+        ExportCollection: {
+            /** Description */
+            description: string;
+            /** Filterconfig */
+            filterConfig?: {
+                [key: string]: unknown;
+            } | null;
+            /** Id */
+            id: number;
+            /** Items */
+            items?: components["schemas"]["ExportCollectionItem"][];
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+            /** Visibility */
+            visibility: string;
+        };
+        /** ExportCollectionItem */
+        ExportCollectionItem: {
+            animeRef: components["schemas"]["ExportAnimeRef"];
+            /** Position */
+            position: number;
+            /** Title */
+            title: string;
+        };
         /** ExportEntry */
         ExportEntry: {
             animeRef: components["schemas"]["ExportAnimeRef"];
@@ -636,6 +885,8 @@ export interface components {
         };
         /** ExportPayload */
         ExportPayload: {
+            /** Collections */
+            collections?: components["schemas"]["ExportCollection"][];
             /** Entries */
             entries: components["schemas"]["ExportEntry"][];
             /**
@@ -746,6 +997,11 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * Kind
+         * @enum {string}
+         */
+        Kind: "DYNAMIC" | "MANUAL";
         /** LibraryCreateRequest */
         LibraryCreateRequest: {
             /** Completedon */
@@ -1296,6 +1552,220 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_collections_list_collections_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"][];
+                };
+            };
+        };
+    };
+    api_collections_create_collection_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+        };
+    };
+    api_collections_get_collection_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+        };
+    };
+    api_collections_delete_collection_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_collections_update_collection_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+        };
+    };
+    api_collections_add_collection_item_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionItemAddRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+        };
+    };
+    api_collections_remove_collection_item_view: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                collection_id: number;
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+        };
+    };
+    api_collections_reorder_collection_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+        };
+    };
+    api_collections_collection_results_view: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                collection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionResultsResponse"];
+                };
             };
         };
     };

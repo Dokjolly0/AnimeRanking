@@ -5,6 +5,7 @@ from ninja.errors import HttpError
 
 from api.auth import router as auth_router
 from api.catalog import router as catalog_router
+from api.collections import router as collections_router
 from api.dashboard import router as dashboard_router
 from api.errors import handle_http_error
 from api.health import router as health_router
@@ -40,6 +41,7 @@ api.add_router("/library", library_router)
 api.add_router("/library", ratings_library_router)
 api.add_router("/library", tags_library_router)
 api.add_router("/rankings", rankings_router)
+api.add_router("/collections", collections_router)
 api.add_router("", ratings_router)
 api.add_router("", tags_router)
 api.add_router("/dashboard", dashboard_router)

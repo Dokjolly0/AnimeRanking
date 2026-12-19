@@ -87,11 +87,29 @@ class ExportUser(APISchema):
     timezone: str
 
 
+class ExportCollectionItem(APISchema):
+    position: int
+    anime_ref: ExportAnimeRef
+    title: str
+
+
+class ExportCollection(APISchema):
+    id: int
+    name: str
+    description: str
+    kind: str
+    visibility: str
+    filter_config: dict | None = None
+    version: int
+    items: list[ExportCollectionItem] = Field(default_factory=list)
+
+
 class ExportPayload(APISchema):
     schema_version: int
     exported_at: datetime
     user: ExportUser
     entries: list[ExportEntry]
+    collections: list[ExportCollection] = Field(default_factory=list)
 
 
 @router.get("", response=MeResponse, auth=session_auth)

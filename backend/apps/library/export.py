@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.library.models import UserAnime
 from apps.library.services import tenths_to_score
+from apps.rankings.models import Collection
 from apps.ratings.services import compute_average
 
 EXPORT_SCHEMA_VERSION = 1
@@ -102,6 +103,33 @@ def build_user_export(user) -> dict:
             }
         )
 
+    collections = (
+        Collection.objects.filter(user=user)
+        .prefetch_related("items__anime")
+        .order_by("created_at", "id")
+    )
+    exported_collections: list[dict] = []
+    for collection in collections:
+        exported_collections.append(
+            {
+                "id": collection.pk,
+                "name": collection.name,
+                "description": collection.description,
+                "kind": collection.kind,
+                "visibility": collection.visibility,
+                "filterConfig": collection.filter_config,
+                "version": collection.version,
+                "items": [
+                    {
+                        "position": item.position,
+                        "animeRef": {"internalId": item.anime_id},
+                        "title": item.anime.title_display,
+                    }
+                    for item in sorted(collection.items.all(), key=lambda row: row.position)
+                ],
+            }
+        )
+
     return {
         "schemaVersion": EXPORT_SCHEMA_VERSION,
         "exportedAt": timezone.now().isoformat(),
@@ -114,4 +142,5 @@ def build_user_export(user) -> dict:
             "timezone": user.timezone,
         },
         "entries": exported_entries,
+        "collections": exported_collections,
     }

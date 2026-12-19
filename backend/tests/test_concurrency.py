@@ -23,6 +23,13 @@ from apps.accounts.services import (
 from apps.catalog.services import create_manual_anime
 from apps.library.models import IdempotencyKey, UserAnime
 from apps.library.services import create_library_entry, increment_progress
+from apps.rankings.collections import (
+    CollectionVersionConflictError,
+    add_collection_item,
+    create_collection,
+    reorder_collection,
+)
+from apps.rankings.models import Collection, CollectionItem
 
 pytestmark = [
     pytest.mark.django_db(transaction=True),
@@ -141,6 +148,57 @@ def test_two_super_admins_cannot_demote_each_other_concurrently() -> None:
 
     active_supers = User.objects.filter(is_superuser=True, is_active=True)
     assert active_supers.count() == 1
+
+
+def test_concurrent_collection_reorder_rejects_stale_version(owner) -> None:
+    viewer = make_user("viewer")
+    first_anime = create_manual_anime(actor=owner, title_display="Ordine Primo")
+    second_anime = create_manual_anime(actor=owner, title_display="Ordine Secondo")
+    viewer = User.objects.get(pk=viewer.pk)
+
+    collection = create_collection(viewer, name="Ordine concorrente", kind="MANUAL")
+    collection = add_collection_item(
+        viewer, collection.pk, version=collection.version, anime_id=first_anime.pk
+    )
+    collection = add_collection_item(
+        viewer, collection.pk, version=collection.version, anime_id=second_anime.pk
+    )
+    base_version = collection.version
+
+    results = _run_concurrently(
+        [
+            lambda: reorder_collection(
+                viewer,
+                collection.pk,
+                version=base_version,
+                anime_ids=[second_anime.pk, first_anime.pk],
+            ),
+            lambda: reorder_collection(
+                viewer,
+                collection.pk,
+                version=base_version,
+                anime_ids=[first_anime.pk, second_anime.pk],
+            ),
+        ]
+    )
+    successes = [value for status, value in results if status == "ok"]
+    errors = [value for status, value in results if status == "error"]
+    assert len(successes) == 1, results
+    assert len(errors) == 1, results
+    assert isinstance(errors[0], CollectionVersionConflictError), errors[0]
+    assert errors[0].current_version == base_version + 1
+
+    stored = Collection.objects.get(pk=collection.pk)
+    assert stored.version == base_version + 1
+    positions = list(
+        CollectionItem.objects.filter(collection=stored)
+        .order_by("position")
+        .values_list("position", "anime_id")
+    )
+    assert [position for position, _ in positions] == [0, 1]
+    assert [anime_id for _, anime_id in positions] == [
+        item.anime_id for item in successes[0].items.order_by("position")
+    ]
 
 
 def test_score_conversion_is_independent_from_concurrency(owner) -> None:

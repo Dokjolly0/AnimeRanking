@@ -82,6 +82,10 @@ test("schermate principali senza violazioni axe e navigazione da tastiera con fo
   await expect(page.getByRole("heading", { name: "Le mie liste", level: 1 })).toBeVisible();
   await expectNoAxeViolations(page, "Le mie liste");
 
+  await page.getByRole("link", { name: "Collezioni", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Collezioni", level: 1 })).toBeVisible();
+  await expectNoAxeViolations(page, "Collezioni");
+
   await page.getByRole("link", { name: "Ranking", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ranking", level: 1 })).toBeVisible();
   await expectNoAxeViolations(page, "Ranking");
