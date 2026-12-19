@@ -9,6 +9,7 @@ from api.errors import handle_http_error
 from api.health import router as health_router
 from api.library import router as library_router
 from api.me import router as me_router
+from api.rankings import router as rankings_router
 
 api = NinjaAPI(
     title="AnimeRank API",
@@ -28,3 +29,4 @@ api.add_router("/auth", auth_router)
 api.add_router("/me", me_router)
 api.add_router("/anime", catalog_router)
 api.add_router("/library", library_router)
+api.add_router("/rankings", rankings_router)

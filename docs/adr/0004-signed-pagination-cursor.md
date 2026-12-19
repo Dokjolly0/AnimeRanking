@@ -3,7 +3,7 @@
 - **Stato:** Accettata
 - **Data:** 2026-12-19
 - **Decisione collegata:** §16.1, §16.3 di [`plan.md`](../../plan.md)
-- **Esito implementazione:** utility `api/cursor.py` (`django.core.signing` + salt dedicato); usata dalla ricerca catalogo con envelope `INVALID_CURSOR`; test di manomissione e riuso con query diversa in `backend/tests/test_catalog.py`. Da riusare per ranking e liste personali.
+- **Esito implementazione:** utility `api/cursor.py` (`django.core.signing` + salt dedicato); usata da ricerca catalogo, lista libreria e ranking (personale/esterno) con envelope `INVALID_CURSOR`; test di manomissione e riuso con query/filtri diversi in `backend/tests/test_catalog.py`, `test_library.py`, `test_rankings.py`. Ogni superficie usa un salt dedicato e vincola il cursore ai filtri correnti; il payload è validato prima dell'uso nella query.
 
 ## Contesto
 

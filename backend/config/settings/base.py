@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.catalog",
     "apps.library",
+    "apps.rankings",
 ]
 
 SITE_ID = 1
