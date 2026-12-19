@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "apps.library",
     "apps.ratings",
     "apps.tags",
+    "apps.social",
     "apps.rankings",
     "apps.stats",
     "apps.ops",
@@ -119,7 +120,8 @@ AXES_LOCKOUT_MESSAGE = "Troppi tentativi di accesso. Riprova più tardi."
 # Throttle Django Ninja persistito su PostgreSQL (apps.accounts.throttling).
 RATE_LIMIT_RATES = {
     "user": "120/min",  # mutazioni per utente autenticato (o IP se anonimo)
-    "export": "10/hour",  # export JSON per utente
+    "export": "10/hour",  # export JSON/CSV per utente
+    "invite": "30/hour",  # riscatto inviti (per IP/utente)
 }
 
 # Sessioni: database, revocabili server-side (ADR-0002).

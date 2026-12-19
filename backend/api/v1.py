@@ -10,6 +10,7 @@ from api.dashboard import router as dashboard_router
 from api.errors import handle_http_error
 from api.health import router as health_router
 from api.imports import router as imports_router
+from api.invites import router as invites_router
 from api.library import router as library_router
 from api.me import router as me_router
 from api.rankings import router as rankings_router
@@ -48,3 +49,4 @@ api.add_router("", tags_router)
 api.add_router("/dashboard", dashboard_router)
 api.add_router("/stats", stats_router)
 api.add_router("/imports", imports_router)
+api.add_router("/invites", invites_router)

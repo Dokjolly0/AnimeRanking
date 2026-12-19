@@ -24,6 +24,7 @@ class MeResponse(Schema):
     status: str
     locale: str
     timezone: str
+    canInvite: bool = False
 
 
 class ExportExternalRef(APISchema):
@@ -134,6 +135,10 @@ def get_me(request) -> MeResponse:
         status=user.status,
         locale=user.locale,
         timezone=user.timezone,
+        canInvite=bool(
+            user.is_superuser
+            or (user.is_active and user.has_perm("social.add_invite"))
+        ),
     )
 
 

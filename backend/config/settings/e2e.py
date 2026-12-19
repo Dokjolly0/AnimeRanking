@@ -20,7 +20,7 @@ DATABASES = {
 
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 ACCOUNT_RATE_LIMITS = False
-RATE_LIMIT_RATES = {"user": "100000/min", "export": "100000/hour"}
+RATE_LIMIT_RATES = {"user": "100000/min", "export": "100000/hour", "invite": "100000/hour"}
 
 # Il codice TOTP appena usato per l'attivazione può essere riutilizzato nel login E2E.
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}

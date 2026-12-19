@@ -345,6 +345,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Invites View */
+        get: operations["api_invites_list_invites_view"];
+        put?: never;
+        /** Create Invite View */
+        post: operations["api_invites_create_invite_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invites/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redeem Invite View */
+        post: operations["api_invites_redeem_invite_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invites/{invite_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Invite View */
+        post: operations["api_invites_revoke_invite_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library": {
         parameters: {
             query?: never;
@@ -1242,6 +1294,90 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** InviteCreateRequest */
+        InviteCreateRequest: {
+            /**
+             * Email
+             * @default
+             */
+            email: string;
+            /**
+             * Expiresindays
+             * @default 7
+             */
+            expiresInDays: number;
+        };
+        /** InviteCreatedOut */
+        InviteCreatedOut: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Emailbinding */
+            emailBinding: string;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+            /** Id */
+            id: number;
+            /** Token */
+            token: string;
+        };
+        /** InviteOut */
+        InviteOut: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Createdby */
+            createdBy?: string | null;
+            /** Emailbinding */
+            emailBinding: string;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+            /** Id */
+            id: number;
+            /** Redeemedat */
+            redeemedAt?: string | null;
+            /** Redeemedby */
+            redeemedBy?: string | null;
+            /** Revokedat */
+            revokedAt?: string | null;
+            /** Status */
+            status: string;
+        };
+        /** InviteRedeemOut */
+        InviteRedeemOut: {
+            /** Detail */
+            detail: string;
+            /** Userid */
+            userId: number;
+            /** Username */
+            username: string;
+        };
+        /** InviteRedeemRequest */
+        InviteRedeemRequest: {
+            /**
+             * Displayname
+             * @default
+             */
+            displayName: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
+            /** Username */
+            username: string;
+        };
         /**
          * Kind
          * @enum {string}
@@ -1341,6 +1477,11 @@ export interface components {
         };
         /** MeResponse */
         MeResponse: {
+            /**
+             * Caninvite
+             * @default false
+             */
+            canInvite: boolean;
             /** Displayname */
             displayName: string;
             /** Email */
@@ -2221,6 +2362,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportCommitOut"];
+                };
+            };
+        };
+    };
+    api_invites_list_invites_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteOut"][];
+                };
+            };
+        };
+    };
+    api_invites_create_invite_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCreatedOut"];
+                };
+            };
+        };
+    };
+    api_invites_redeem_invite_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRedeemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteRedeemOut"];
+                };
+            };
+        };
+    };
+    api_invites_revoke_invite_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteOut"];
                 };
             };
         };

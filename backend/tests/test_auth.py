@@ -141,6 +141,7 @@ def test_login_requires_csrf_and_creates_db_session() -> None:
         "status": "ACTIVE",
         "locale": "it",
         "timezone": "UTC",
+        "canInvite": False,
     }
     assert UserSession.objects.filter(user__username="alice").count() == 1
 

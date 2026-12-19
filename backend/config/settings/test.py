@@ -24,4 +24,4 @@ CATALOG_PROVIDER = "manual"
 ACCOUNT_RATE_LIMITS = False
 
 # Limiti molto alti nella suite; i test di rate limiting usano override_settings.
-RATE_LIMIT_RATES = {"user": "100000/min", "export": "100000/hour"}
+RATE_LIMIT_RATES = {"user": "100000/min", "export": "100000/hour", "invite": "100000/hour"}

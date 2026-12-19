@@ -51,6 +51,7 @@ anime-rank/
 - [`docs/development/watch-cycles.md`](docs/development/watch-cycles.md) — cicli di visione e rewatch con storico, statistiche aggregate ed export/import (v0.3)
 - [`docs/development/rankings-community-sources.md`](docs/development/rankings-community-sources.md) — ranking differenza community e hidden gems con soglie esplicite, scope e filtri (v0.3)
 - [`docs/development/ops-configuration.md`](docs/development/ops-configuration.md) — configurazione piattaforma singleton e registro audit append-only (v0.4)
+- [`docs/development/invites.md`](docs/development/invites.md) — inviti monouso, registrazione INVITE_ONLY, permessi, audit e rate limit (v0.4)
 - [`docs/operations/backup.md`](docs/operations/backup.md) — backup PostgreSQL cifrato, gestione chiave, restore-check su database isolato
 - [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) — manutenzione, troubleshooting e recovery
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend

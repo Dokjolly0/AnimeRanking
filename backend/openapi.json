@@ -1900,6 +1900,211 @@
         "title": "ImportRowOut",
         "type": "object"
       },
+      "InviteCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "default": "",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "expiresInDays": {
+            "default": 7,
+            "maximum": 90,
+            "minimum": 1,
+            "title": "Expiresindays",
+            "type": "integer"
+          }
+        },
+        "title": "InviteCreateRequest",
+        "type": "object"
+      },
+      "InviteCreatedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "emailBinding": {
+            "title": "Emailbinding",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "title": "Expiresat",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "emailBinding",
+          "expiresAt",
+          "createdAt"
+        ],
+        "title": "InviteCreatedOut",
+        "type": "object"
+      },
+      "InviteOut": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdby"
+          },
+          "emailBinding": {
+            "title": "Emailbinding",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "title": "Expiresat",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "redeemedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redeemedat"
+          },
+          "redeemedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redeemedby"
+          },
+          "revokedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revokedat"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "emailBinding",
+          "expiresAt",
+          "createdAt"
+        ],
+        "title": "InviteOut",
+        "type": "object"
+      },
+      "InviteRedeemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "userId": {
+            "title": "Userid",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "username",
+          "userId"
+        ],
+        "title": "InviteRedeemOut",
+        "type": "object"
+      },
+      "InviteRedeemRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Displayname",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "username",
+          "email",
+          "password"
+        ],
+        "title": "InviteRedeemRequest",
+        "type": "object"
+      },
       "Kind": {
         "enum": [
           "DYNAMIC",
@@ -2229,6 +2434,11 @@
       },
       "MeResponse": {
         "properties": {
+          "canInvite": {
+            "default": false,
+            "title": "Caninvite",
+            "type": "boolean"
+          },
           "displayName": {
             "title": "Displayname",
             "type": "string"
@@ -4129,6 +4339,141 @@
         "summary": "Commit Import Job View",
         "tags": [
           "imports"
+        ]
+      }
+    },
+    "/api/v1/invites": {
+      "get": {
+        "operationId": "api_invites_list_invites_view",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InviteOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Invites View",
+        "tags": [
+          "invites"
+        ]
+      },
+      "post": {
+        "operationId": "api_invites_create_invite_view",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCreatedOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Create Invite View",
+        "tags": [
+          "invites"
+        ]
+      }
+    },
+    "/api/v1/invites/redeem": {
+      "post": {
+        "operationId": "api_invites_redeem_invite_view",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteRedeemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteRedeemOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Redeem Invite View",
+        "tags": [
+          "invites"
+        ]
+      }
+    },
+    "/api/v1/invites/{invite_id}/revoke": {
+      "post": {
+        "operationId": "api_invites_revoke_invite_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invite_id",
+            "required": true,
+            "schema": {
+              "title": "Invite Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Revoke Invite View",
+        "tags": [
+          "invites"
         ]
       }
     },

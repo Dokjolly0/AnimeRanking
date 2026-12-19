@@ -10,24 +10,33 @@ from __future__ import annotations
 from django.db.models.signals import post_migrate
 
 ADMIN_GROUP_NAME = "Admin"
-ADMIN_GROUP_PERMISSIONS = ("view_user", "change_user")
+ADMIN_GROUP_PERMISSIONS = (
+    ("accounts", "view_user"),
+    ("accounts", "change_user"),
+    ("social", "view_invite"),
+    ("social", "add_invite"),
+    ("social", "change_invite"),
+)
 
 
 def ensure_admin_group_permissions(sender, **kwargs) -> None:
     from django.contrib.auth.models import Group, Permission
 
     group, _ = Group.objects.get_or_create(name=ADMIN_GROUP_NAME)
-    permissions = Permission.objects.filter(
-        content_type__app_label="accounts",
-        codename__in=ADMIN_GROUP_PERMISSIONS,
-    )
+    permissions = Permission.objects.none()
+    for app_label, codename in ADMIN_GROUP_PERMISSIONS:
+        permissions = permissions | Permission.objects.filter(
+            content_type__app_label=app_label, codename=codename
+        )
     group.permissions.add(*permissions)
 
 
-def connect_post_migrate_receiver(app_config) -> None:
+def connect_post_migrate_receiver(app_config=None) -> None:
+    # sender=None: il receiver gira dopo le migrazioni di ogni app, così i
+    # permessi di app diverse (es. social) sono già stati creati da Django.
     post_migrate.connect(
         ensure_admin_group_permissions,
-        sender=app_config,
+        sender=None,
         dispatch_uid="accounts.ensure_admin_group_permissions",
         weak=False,
     )

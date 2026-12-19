@@ -17,7 +17,7 @@ from ninja.throttling import BaseThrottle
 from apps.accounts.models import RateLimitCounter
 
 MUTATING_METHODS = ("POST", "PUT", "PATCH", "DELETE")
-DEFAULT_RATES = {"user": "120/min", "export": "10/hour"}
+DEFAULT_RATES = {"user": "120/min", "export": "10/hour", "invite": "30/hour"}
 PERIOD_SECONDS = {
     "s": 1,
     "sec": 1,
