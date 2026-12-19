@@ -294,6 +294,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Import View */
+        post: operations["api_imports_preview_import_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Import Job View */
+        get: operations["api_imports_get_import_job_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{job_id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commit Import Job View */
+        post: operations["api_imports_commit_import_job_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library": {
         parameters: {
             query?: never;
@@ -432,6 +483,26 @@ export interface paths {
          * @description Export JSON completo dei propri dati, come download allegato.
          */
         get: operations["api_me_export_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/export/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Me Csv
+         * @description Export CSV UTF-8 dei propri record, con neutralizzazione formule.
+         */
+        get: operations["api_me_export_me_csv"];
         put?: never;
         post?: never;
         delete?: never;
@@ -875,6 +946,11 @@ export interface components {
             createdAt: string;
             /** Favorite */
             favorite: boolean;
+            /**
+             * Format
+             * @default
+             */
+            format: string;
             /** Priority */
             priority: string;
             /** Privatenote */
@@ -903,6 +979,8 @@ export interface components {
              * Format: date-time
              */
             updatedAt: string;
+            /** Year */
+            year?: number | null;
         };
         /** ExportExternalRef */
         ExportExternalRef: {
@@ -1026,6 +1104,112 @@ export interface components {
         HealthResponse: {
             /** Status */
             status: string;
+        };
+        /** ImportCommitCountsOut */
+        ImportCommitCountsOut: {
+            /** Created */
+            created: number;
+            /** Duplicates */
+            duplicates: number;
+            /** Errors */
+            errors: number;
+            /** Keptlocal */
+            keptLocal: number;
+            /** Skippedinvalid */
+            skippedInvalid: number;
+            /** Skippedunmatched */
+            skippedUnmatched: number;
+            /** Updated */
+            updated: number;
+        };
+        /** ImportCommitOut */
+        ImportCommitOut: {
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: number;
+            result: components["schemas"]["ImportCommitResultOut"];
+            /** Sourceformat */
+            sourceFormat: string;
+            /** Status */
+            status: string;
+        };
+        /** ImportCommitResultOut */
+        ImportCommitResultOut: {
+            /** Committedat */
+            committedAt?: string | null;
+            counts: components["schemas"]["ImportCommitCountsOut"];
+            /** Errors */
+            errors: components["schemas"]["ImportErrorOut"][];
+        };
+        /** ImportCountsOut */
+        ImportCountsOut: {
+            /** Conflicts */
+            conflicts: number;
+            /** Duplicates */
+            duplicates: number;
+            /** Invalid */
+            invalid: number;
+            /** New */
+            new: number;
+            /** Total */
+            total: number;
+            /** Unmatched */
+            unmatched: number;
+        };
+        /** ImportErrorOut */
+        ImportErrorOut: {
+            /** Message */
+            message: string;
+            /** Row */
+            row?: number | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /** ImportPreviewOut */
+        ImportPreviewOut: {
+            /** Conflictstrategy */
+            conflictStrategy: string;
+            counts: components["schemas"]["ImportCountsOut"];
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Errors */
+            errors: components["schemas"]["ImportErrorOut"][];
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: number;
+            /** Rows */
+            rows: components["schemas"]["ImportRowOut"][];
+            /** Sourceformat */
+            sourceFormat: string;
+            /** Status */
+            status: string;
+        };
+        /** ImportRowOut */
+        ImportRowOut: {
+            /** Animeid */
+            animeId?: number | null;
+            /** Animetitle */
+            animeTitle?: string | null;
+            /** Category */
+            category: string;
+            /** Differences */
+            differences?: string[];
+            /** Existingversion */
+            existingVersion?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Row */
+            row: number;
+            /** Title */
+            title: string;
         };
         /**
          * Kind
@@ -1895,6 +2079,85 @@ export interface operations {
             };
         };
     };
+    api_imports_preview_import_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Conflictstrategy
+                     * @default keep_local
+                     */
+                    conflictStrategy?: string;
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreviewOut"];
+                };
+            };
+        };
+    };
+    api_imports_get_import_job_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreviewOut"];
+                };
+            };
+        };
+    };
+    api_imports_commit_import_job_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportCommitOut"];
+                };
+            };
+        };
+    };
     api_library_list_library: {
         parameters: {
             query?: {
@@ -2249,6 +2512,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ExportPayload"];
                 };
+            };
+        };
+    };
+    api_me_export_me_csv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -16,6 +16,9 @@ docker compose exec api python manage.py cleanup_idempotency_keys
 # Eventi di attività oltre la retention per le statistiche mensili (default 730 giorni, minimo 30)
 docker compose exec api python manage.py cleanup_user_activity --retention-days 730
 
+# Job di importazione e payload di anteprima oltre le 24 ore (default 24, minimo 1)
+docker compose exec api python manage.py cleanup_import_jobs --retention-hours 24
+
 # Backup giornaliero cifrato + manifest (dall'host o container con client PostgreSQL e age/gpg)
 python scripts/backup/backup_postgres.py --output-dir <cartella> --encryption age --recipient <chiave-pubblica>
 ```

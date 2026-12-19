@@ -268,6 +268,33 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
     },
   });
 
+  // Export CSV e importazione in due fasi (anteprima + conferma) dello stesso JSON.
+  const [csvDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Scarica export CSV" }).click(),
+  ]);
+  expect(csvDownload.suggestedFilename()).toBe("animerank-export.csv");
+  const csvPath = await csvDownload.path();
+  expect(csvPath).toBeTruthy();
+  const csvText = readFileSync(csvPath as string, "utf-8");
+  expect(csvText.startsWith("animeId,title,")).toBe(true);
+  expect(csvText).toContain("Romance E2E Uno");
+  await expect(page.getByRole("status").filter({ hasText: "Export CSV generato" })).toBeVisible();
+
+  await page.locator("#import-file").setInputFiles({
+    name: "animerank-export.json",
+    mimeType: "application/json",
+    buffer: readFileSync(downloadPath as string),
+  });
+  await page.getByRole("button", { name: "Anteprima importazione" }).click();
+  await expect(page.getByRole("heading", { name: "Risultato anteprima" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Conteggi anteprima" })).toContainText(/Duplicati\s*1/);
+  await expect(page.getByRole("list", { name: "Conteggi anteprima" })).toContainText(/Conflitti\s*0/);
+  await page.getByRole("button", { name: "Conferma importazione" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Importazione completata." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Importazione confermata" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Conteggi importazione" })).toContainText(/Creati\s*0/);
+
   await page.getByRole("button", { name: "Esci da tutti i dispositivi" }).click();
   await expect(page.getByText("Verranno chiuse tutte le sessioni")).toBeVisible();
   await page.getByRole("button", { name: "Confermi: esci da tutti" }).click();

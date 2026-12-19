@@ -125,3 +125,53 @@ class UserActivity(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user_id}:{self.event_type}:{self.created_at.isoformat()}"
+
+
+class ImportJob(models.Model):
+    """Job di importazione in due fasi: preview persistita e commit confermato."""
+
+    class Status(models.TextChoices):
+        PREVIEWED = "PREVIEWED", "In anteprima"
+        COMMITTED = "COMMITTED", "Confermato"
+        FAILED = "FAILED", "Fallito"
+
+    class SourceFormat(models.TextChoices):
+        JSON = "JSON", "JSON"
+        CSV = "CSV", "CSV"
+
+    class ConflictStrategy(models.TextChoices):
+        KEEP_LOCAL = "keep_local", "Conserva locale"
+        OVERWRITE = "overwrite", "Sovrascrivi"
+        MANUAL = "manual", "Seleziona manualmente"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="import_jobs"
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PREVIEWED, db_index=True
+    )
+    source_format = models.CharField(max_length=10, choices=SourceFormat.choices)
+    filename = models.CharField(max_length=255)
+    conflict_strategy = models.CharField(
+        max_length=20,
+        choices=ConflictStrategy.choices,
+        default=ConflictStrategy.KEEP_LOCAL,
+    )
+    mapping_config = models.JSONField(default=dict, blank=True)
+    counts = models.JSONField(default=dict, blank=True)
+    errors = models.JSONField(default=list, blank=True)
+    preview_rows = models.JSONField(default=list, blank=True)
+    preview_data = models.JSONField(default=dict, blank=True)
+    commit_result = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "import_jobs"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["user", "created_at"], name="import_job_user_created_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id}:{self.status}:{self.filename}"

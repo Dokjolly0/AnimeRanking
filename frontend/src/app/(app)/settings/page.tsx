@@ -7,12 +7,24 @@ import { Button } from "@/components/ui/button";
 import {
   activateTotp,
   fetchTotpSetup,
+  getCsrfToken,
   logoutAllSessions,
   type TotpSetupOutcome,
 } from "@/lib/api/auth";
 import { api, type components } from "@/lib/api/client";
 
 type Me = components["schemas"]["MeResponse"];
+type ImportPreviewOut = components["schemas"]["ImportPreviewOut"];
+type ImportCommitOut = components["schemas"]["ImportCommitOut"];
+type ConflictStrategy = "keep_local" | "overwrite" | "manual";
+
+const IMPORT_CATEGORY_LABELS: Record<string, string> = {
+  new: "Nuovo",
+  duplicate: "Duplicato",
+  conflict: "Conflitto",
+  unmatched: "Non associato",
+  invalid: "Non valido",
+};
 
 const inputClass =
   "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong";
@@ -39,8 +51,19 @@ export default function SettingsPage() {
   const [totpNotice, setTotpNotice] = useState<string | null>(null);
 
   const [exporting, setExporting] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importInputKey, setImportInputKey] = useState(0);
+  const [conflictStrategy, setConflictStrategy] = useState<ConflictStrategy>("keep_local");
+  const [importPreview, setImportPreview] = useState<ImportPreviewOut | null>(null);
+  const [importResult, setImportResult] = useState<ImportCommitOut | null>(null);
+  const [importResolutions, setImportResolutions] = useState<Record<string, string>>({});
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
 
   const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
   const [loggingOutAll, setLoggingOutAll] = useState(false);
@@ -134,6 +157,138 @@ export default function SettingsPage() {
       setExportError("Impossibile contattare il server. Riprova.");
     } finally {
       setExporting(false);
+    }
+  }
+
+  async function handleExportCsv() {
+    setExportingCsv(true);
+    setExportError(null);
+    setExportNotice(null);
+    try {
+      const response = await fetch("/api/v1/me/export/csv", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (response.status === 200) {
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "animerank-export.csv";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        URL.revokeObjectURL(url);
+        setExportNotice("Export CSV generato e scaricato.");
+      } else if (response.status === 429) {
+        setExportError("Hai raggiunto il limite di esportazioni per ora: riprova più tardi.");
+      } else if (response.status === 401) {
+        router.replace("/login");
+      } else {
+        setExportError("Impossibile generare l'export CSV. Riprova.");
+      }
+    } catch {
+      setExportError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setExportingCsv(false);
+    }
+  }
+
+  async function readApiError(response: Response, fallback: string): Promise<string> {
+    try {
+      const body = (await response.json()) as { error?: { message?: unknown } };
+      if (typeof body.error?.message === "string") return body.error.message;
+    } catch {
+      // Risposta non JSON: usa il messaggio generico.
+    }
+    return fallback;
+  }
+
+  async function handleImportPreview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setImportError(null);
+    setImportNotice(null);
+    setImportResult(null);
+    if (!importFile) {
+      setImportError("Seleziona un file JSON o CSV da importare.");
+      return;
+    }
+    setImporting(true);
+    try {
+      const csrfToken = await getCsrfToken();
+      const formData = new FormData();
+      formData.append("file", importFile);
+      formData.append("conflictStrategy", conflictStrategy);
+      const response = await fetch("/api/v1/imports/preview", {
+        method: "POST",
+        credentials: "include",
+        headers: { "X-CSRFToken": csrfToken },
+        body: formData,
+      });
+      if (response.status === 201) {
+        const preview = (await response.json()) as ImportPreviewOut;
+        setImportPreview(preview);
+        const initialResolutions: Record<string, string> = {};
+        for (const row of preview.rows) {
+          if (row.category === "conflict") initialResolutions[String(row.row)] = "keep_local";
+        }
+        setImportResolutions(initialResolutions);
+      } else if (response.status === 401) {
+        router.replace("/login");
+      } else if (response.status === 429) {
+        setImportError("Troppe richieste: attendi qualche secondo e riprova.");
+      } else if (response.status === 400 || response.status === 422) {
+        setImportError(await readApiError(response, "File o strategia non validi."));
+      } else {
+        setImportError("Impossibile generare l'anteprima di importazione. Riprova.");
+      }
+    } catch {
+      setImportError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  async function handleImportCommit() {
+    if (!importPreview) return;
+    setImporting(true);
+    setImportError(null);
+    setImportNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const body: { resolutions?: Record<string, string> } = {};
+      if (importPreview.conflictStrategy === "manual") {
+        body.resolutions = importResolutions;
+      }
+      const response = await fetch(`/api/v1/imports/${importPreview.id}/commit`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify(body),
+      });
+      if (response.status === 200) {
+        const result = (await response.json()) as ImportCommitOut;
+        setImportResult(result);
+        setImportPreview(null);
+        setImportFile(null);
+        setImportInputKey((key) => key + 1);
+        setImportNotice("Importazione completata.");
+      } else if (response.status === 401) {
+        router.replace("/login");
+      } else if (response.status === 429) {
+        setImportError("Troppe richieste: attendi qualche secondo e riprova.");
+      } else if (response.status === 400 || response.status === 404 || response.status === 409) {
+        setImportError(await readApiError(response, "Impossibile confermare l'importazione."));
+      } else {
+        setImportError("Impossibile confermare l'importazione. Riprova.");
+      }
+    } catch {
+      setImportError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setImporting(false);
     }
   }
 
@@ -321,8 +476,8 @@ export default function SettingsPage() {
               I tuoi dati
             </h2>
             <p className="mt-1 text-sm text-muted">
-              Scarica un export JSON versionato di tutto ciò che appartiene al tuo account: liste, stati, progressi,
-              voti, preferiti, note, date e mapping esterni consentiti. Non include credenziali, token o dati altrui.
+              Scarica un export JSON versionato oppure CSV UTF-8 leggibile di tutto ciò che appartiene al tuo account: liste, stati, progressi,
+              voti, preferiti, note, date e mapping esterni consentiti. Il CSV neutralizza le formule nei campi testuali. Non include credenziali, token o dati altrui.
             </p>
             {exportNotice ? (
               <div role="status" className="mt-4 rounded-lg border border-emerald-400/40 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-100">
@@ -338,8 +493,226 @@ export default function SettingsPage() {
               <Button variant="secondary" onClick={() => void handleExport()} disabled={exporting}>
                 {exporting ? "Generazione export…" : "Scarica export JSON"}
               </Button>
+              <Button variant="secondary" onClick={() => void handleExportCsv()} disabled={exportingCsv}>
+                {exportingCsv ? "Generazione CSV…" : "Scarica export CSV"}
+              </Button>
               <p className="text-xs text-muted">Limite: 10 export/ora · L&apos;export non sostituisce il backup server.</p>
             </div>
+          </section>
+
+          <section aria-labelledby="titolo-importa-dati" className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+            <h2 id="titolo-importa-dati" className="text-lg font-semibold">
+              Importa dati
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Importa un tuo export JSON AnimeRank o un CSV con almeno la colonna <code>title</code>. L&apos;associazione avviene per ID esterno documentato oppure per titolo/anno/formato non ambiguo; nessuna corrispondenza incerta viene unita automaticamente. Prima l&apos;anteprima mostra i conteggi, poi confermi tu.
+            </p>
+            {importNotice ? (
+              <div role="status" className="mt-4 rounded-lg border border-emerald-400/40 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-100">
+                {importNotice}
+              </div>
+            ) : null}
+            {importError ? (
+              <div role="alert" className="mt-4 rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-100">
+                {importError}
+              </div>
+            ) : null}
+            <form onSubmit={(event) => void handleImportPreview(event)} className="mt-4 space-y-4" noValidate>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="import-file" className={labelClass}>
+                    File JSON o CSV
+                  </label>
+                  <input
+                    key={importInputKey}
+                    id="import-file"
+                    type="file"
+                    accept=".json,.csv,application/json,text/csv"
+                    onChange={(event) => setImportFile(event.target.files?.[0] ?? null)}
+                    className="block w-full text-sm text-muted file:mr-3 file:rounded-lg file:border file:border-border file:bg-surface-strong file:px-3 file:py-2 file:text-sm file:font-medium file:text-foreground hover:file:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="import-strategy" className={labelClass}>
+                    Strategia per i conflitti
+                  </label>
+                  <select
+                    id="import-strategy"
+                    value={conflictStrategy}
+                    onChange={(event) => setConflictStrategy(event.target.value as ConflictStrategy)}
+                    className={inputClass}
+                  >
+                    <option value="keep_local">Conserva locale (default)</option>
+                    <option value="overwrite">Sovrascrivi con i dati importati</option>
+                    <option value="manual">Seleziona manualmente per riga</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" disabled={importing}>
+                  {importing ? "Analisi in corso…" : "Anteprima importazione"}
+                </Button>
+                <p className="text-xs text-muted">Dimensione massima 2 MB · massimo 5000 righe · file temporanei mai salvati su disco.</p>
+              </div>
+            </form>
+
+            {importPreview ? (
+              <div className="mt-5 rounded-xl border border-border bg-background/40 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-semibold">Risultato anteprima</h3>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {importPreview.filename} · {importPreview.sourceFormat} · strategia{" "}
+                      {importPreview.conflictStrategy === "keep_local"
+                        ? "conserva locale"
+                        : importPreview.conflictStrategy === "overwrite"
+                          ? "sovrascrivi"
+                          : "manuale"}
+                    </p>
+                  </div>
+                  <p className="text-sm text-muted">
+                    {importPreview.counts.total} righe totali
+                  </p>
+                </div>
+                <ul className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5" aria-label="Conteggi anteprima">
+                  <li className="rounded-lg border border-border px-2.5 py-2">
+                    <span className="block text-xs text-muted">Nuovi</span>
+                    <span className="text-lg font-semibold tabular-nums">{importPreview.counts.new}</span>
+                  </li>
+                  <li className="rounded-lg border border-border px-2.5 py-2">
+                    <span className="block text-xs text-muted">Duplicati</span>
+                    <span className="text-lg font-semibold tabular-nums">{importPreview.counts.duplicates}</span>
+                  </li>
+                  <li className="rounded-lg border border-border px-2.5 py-2">
+                    <span className="block text-xs text-muted">Conflitti</span>
+                    <span className="text-lg font-semibold tabular-nums">{importPreview.counts.conflicts}</span>
+                  </li>
+                  <li className="rounded-lg border border-border px-2.5 py-2">
+                    <span className="block text-xs text-muted">Non associati</span>
+                    <span className="text-lg font-semibold tabular-nums">{importPreview.counts.unmatched}</span>
+                  </li>
+                  <li className="rounded-lg border border-border px-2.5 py-2">
+                    <span className="block text-xs text-muted">Non validi</span>
+                    <span className="text-lg font-semibold tabular-nums">{importPreview.counts.invalid}</span>
+                  </li>
+                </ul>
+
+                {importPreview.conflictStrategy === "manual" &&
+                importPreview.rows.some((row) => row.category === "conflict") ? (
+                  <div className="mt-4">
+                    <h4 className="text-sm font-semibold">Scelta manuale per i conflitti</h4>
+                    <ul className="mt-2 space-y-2">
+                      {importPreview.rows
+                        .filter((row) => row.category === "conflict")
+                        .map((row) => (
+                          <li
+                            key={row.row}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm"
+                          >
+                            <span>
+                              Riga {row.row}: <span className="font-medium">{row.title}</span>
+                              {row.animeTitle ? ` → ${row.animeTitle}` : ""}
+                            </span>
+                            <label className="inline-flex items-center gap-2 text-xs">
+                              <span>Scelta</span>
+                              <select
+                                aria-label={`Scelta riga ${row.row}`}
+                                value={importResolutions[String(row.row)] ?? "keep_local"}
+                                onChange={(event) =>
+                                  setImportResolutions((previous) => ({
+                                    ...previous,
+                                    [String(row.row)]: event.target.value,
+                                  }))
+                                }
+                                className="rounded-lg border border-border bg-background px-2 py-1 text-sm text-foreground"
+                              >
+                                <option value="keep_local">Conserva locale</option>
+                                <option value="overwrite">Sovrascrivi</option>
+                              </select>
+                            </label>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                {importPreview.rows.some((row) => row.category !== "new" && row.category !== "duplicate") ? (
+                  <details className="mt-4">
+                    <summary className="cursor-pointer text-sm text-muted hover:text-foreground">
+                      Dettaglio righe con conflitti, non associati o errori
+                    </summary>
+                    <ul className="mt-2 max-h-64 space-y-1.5 overflow-y-auto text-sm">
+                      {importPreview.rows
+                        .filter((row) => row.category !== "new" && row.category !== "duplicate")
+                        .slice(0, 100)
+                        .map((row) => (
+                          <li key={row.row} className="rounded-lg border border-border px-3 py-2">
+                            <span className="font-medium">Riga {row.row}: {row.title}</span>{" "}
+                            <span className="text-muted">
+                              [{IMPORT_CATEGORY_LABELS[row.category] ?? row.category}]
+                              {row.reason ? ` ${row.reason}` : ""}
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  </details>
+                ) : null}
+
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <Button variant="secondary" onClick={() => void handleImportCommit()} disabled={importing}>
+                    {importing ? "Importazione in corso…" : "Conferma importazione"}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setImportPreview(null);
+                      setImportResolutions({});
+                    }}
+                    disabled={importing}
+                  >
+                    Annulla anteprima
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            {importResult ? (
+              <div className="mt-5 rounded-xl border border-border bg-background/40 p-4" aria-live="polite">
+                <h3 className="text-base font-semibold">Importazione confermata</h3>
+                <ul className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4" aria-label="Conteggi importazione">
+                  <li className="rounded-lg border border-border px-2.5 py-2">
+                    <span className="block text-xs text-muted">Creati</span>
+                    <span className="text-lg font-semibold tabular-nums">{importResult.result.counts.created}</span>
+                  </li>
+                  <li className="rounded-lg border border-border px-2.5 py-2">
+                    <span className="block text-xs text-muted">Aggiornati</span>
+                    <span className="text-lg font-semibold tabular-nums">{importResult.result.counts.updated}</span>
+                  </li>
+                  <li className="rounded-lg border border-border px-2.5 py-2">
+                    <span className="block text-xs text-muted">Conservati</span>
+                    <span className="text-lg font-semibold tabular-nums">{importResult.result.counts.keptLocal}</span>
+                  </li>
+                  <li className="rounded-lg border border-border px-2.5 py-2">
+                    <span className="block text-xs text-muted">Errori</span>
+                    <span className="text-lg font-semibold tabular-nums">{importResult.result.counts.errors}</span>
+                  </li>
+                </ul>
+                <p className="mt-2 text-xs text-muted">
+                  Duplicati ignorati: {importResult.result.counts.duplicates} · non associati saltati:{" "}
+                  {importResult.result.counts.skippedUnmatched} · righe non valide saltate:{" "}
+                  {importResult.result.counts.skippedInvalid}
+                </p>
+                {importResult.result.errors.length > 0 ? (
+                  <ul className="mt-3 space-y-1 text-sm text-red-100">
+                    {importResult.result.errors.map((error, index) => (
+                      <li key={`${error.row ?? "x"}-${index}`}>
+                        {error.row != null ? `Riga ${error.row}` : "Riga"}: {error.message}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
           </section>
 
           <section aria-labelledby="titolo-sessioni" className="rounded-2xl border border-border bg-surface p-5 sm:p-6">

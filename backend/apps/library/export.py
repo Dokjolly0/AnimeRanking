@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import csv
+import io
+
 from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
 
@@ -11,6 +14,81 @@ from apps.rankings.models import Collection
 from apps.ratings.services import compute_average
 
 EXPORT_SCHEMA_VERSION = 1
+CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+CSV_HEADERS = [
+    "animeId",
+    "title",
+    "titleOriginal",
+    "format",
+    "year",
+    "status",
+    "progress",
+    "score",
+    "startedOn",
+    "completedOn",
+    "favorite",
+    "priority",
+    "privateNote",
+    "tags",
+    "secondaryRatings",
+    "reviewSpoiler",
+    "reviewVisibility",
+    "reviewBody",
+    "externalProvider",
+    "externalId",
+]
+
+
+def neutralize_csv_value(value: object) -> str:
+    """Neutralizza formule spreadsheet in campi testuali non fidati (plan.md §19.1)."""
+    if value is None:
+        return ""
+    text = str(value)
+    if text and text[0] in CSV_FORMULA_PREFIXES:
+        return "'" + text
+    return text
+
+
+def build_user_export_csv(user) -> str:
+    """Export CSV UTF-8 leggibile con quoting corretto e neutralizzazione formule."""
+    payload = build_user_export(user)
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer, lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
+    writer.writerow(CSV_HEADERS)
+    for entry in payload["entries"]:
+        anime_ref = entry["animeRef"]
+        external_refs = anime_ref.get("externalRefs") or []
+        first_ref = external_refs[0] if external_refs else {}
+        tags_text = ";".join(tag["name"] for tag in entry.get("tags", []))
+        secondary_text = ";".join(
+            f"{row['criterionKey']}={row['score']}" for row in entry.get("secondaryRatings", [])
+        )
+        review = entry.get("review") or {}
+        writer.writerow(
+            [
+                anime_ref.get("internalId", ""),
+                neutralize_csv_value(entry.get("title", "")),
+                neutralize_csv_value(entry.get("titleOriginal", "")),
+                neutralize_csv_value(entry.get("format") or ""),
+                entry.get("year") if entry.get("year") is not None else "",
+                entry.get("status", ""),
+                entry.get("progress", 0),
+                entry.get("score") if entry.get("score") is not None else "",
+                entry.get("startedOn") or "",
+                entry.get("completedOn") or "",
+                "true" if entry.get("favorite") else "false",
+                entry.get("priority", ""),
+                neutralize_csv_value(entry.get("privateNote", "")),
+                neutralize_csv_value(tags_text),
+                neutralize_csv_value(secondary_text),
+                "true" if review.get("spoiler") else "false" if review else "",
+                review.get("visibility", "") if review else "",
+                neutralize_csv_value(review.get("body", "")) if review else "",
+                neutralize_csv_value(first_ref.get("provider", "")),
+                neutralize_csv_value(first_ref.get("externalId", "")),
+            ]
+        )
+    return buffer.getvalue()
 
 
 def build_user_export(user) -> dict:
@@ -86,6 +164,8 @@ def build_user_export(user) -> dict:
                 },
                 "title": anime.title_display,
                 "titleOriginal": anime.title_original,
+                "format": anime.format,
+                "year": anime.start_date.year if anime.start_date else None,
                 "status": entry.status,
                 "progress": entry.progress,
                 "score": float(score) if score is not None else None,

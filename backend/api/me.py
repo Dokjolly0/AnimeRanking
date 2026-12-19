@@ -2,14 +2,14 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from ninja import Router, Schema
 from ninja.security import SessionAuth
 from pydantic import Field
 
 from api.schemas import APISchema
 from apps.accounts.throttling import DatabaseRateThrottle
-from apps.library.export import build_user_export
+from apps.library.export import build_user_export, build_user_export_csv
 
 router = Router(tags=["me"], by_alias=True)
 session_auth = SessionAuth()
@@ -62,6 +62,8 @@ class ExportEntry(APISchema):
     anime_ref: ExportAnimeRef
     title: str
     title_original: str
+    format: str = ""
+    year: int | None = None
     status: str
     progress: int
     score: float | None = None
@@ -141,5 +143,19 @@ def export_me(request):
         json_dumps_params={"ensure_ascii": False, "indent": 2},
     )
     response["Content-Disposition"] = 'attachment; filename="animerank-export.json"'
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@router.get(
+    "/export/csv",
+    auth=session_auth,
+    throttle=DatabaseRateThrottle(scope="export", methods=None),
+)
+def export_me_csv(request):
+    """Export CSV UTF-8 dei propri record, con neutralizzazione formule."""
+    content = build_user_export_csv(request.user)
+    response = HttpResponse(content, content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="animerank-export.csv"'
     response["Cache-Control"] = "private, no-store"
     return response

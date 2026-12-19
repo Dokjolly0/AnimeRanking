@@ -1082,6 +1082,11 @@
             "title": "Favorite",
             "type": "boolean"
           },
+          "format": {
+            "default": "",
+            "title": "Format",
+            "type": "string"
+          },
           "priority": {
             "title": "Priority",
             "type": "string"
@@ -1168,6 +1173,17 @@
             "format": "date-time",
             "title": "Updatedat",
             "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
           }
         },
         "required": [
@@ -1518,6 +1534,320 @@
           "status"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "ImportCommitCountsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "duplicates": {
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "keptLocal": {
+            "title": "Keptlocal",
+            "type": "integer"
+          },
+          "skippedInvalid": {
+            "title": "Skippedinvalid",
+            "type": "integer"
+          },
+          "skippedUnmatched": {
+            "title": "Skippedunmatched",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "updated",
+          "keptLocal",
+          "duplicates",
+          "skippedUnmatched",
+          "skippedInvalid",
+          "errors"
+        ],
+        "title": "ImportCommitCountsOut",
+        "type": "object"
+      },
+      "ImportCommitOut": {
+        "additionalProperties": false,
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ImportCommitResultOut"
+          },
+          "sourceFormat": {
+            "title": "Sourceformat",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "sourceFormat",
+          "filename",
+          "result"
+        ],
+        "title": "ImportCommitOut",
+        "type": "object"
+      },
+      "ImportCommitResultOut": {
+        "additionalProperties": false,
+        "properties": {
+          "committedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committedat"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ImportCommitCountsOut"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ImportErrorOut"
+            },
+            "title": "Errors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "counts",
+          "errors"
+        ],
+        "title": "ImportCommitResultOut",
+        "type": "object"
+      },
+      "ImportCountsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "conflicts": {
+            "title": "Conflicts",
+            "type": "integer"
+          },
+          "duplicates": {
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "invalid": {
+            "title": "Invalid",
+            "type": "integer"
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unmatched": {
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "new",
+          "duplicates",
+          "conflicts",
+          "unmatched",
+          "invalid"
+        ],
+        "title": "ImportCountsOut",
+        "type": "object"
+      },
+      "ImportErrorOut": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "ImportErrorOut",
+        "type": "object"
+      },
+      "ImportPreviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "conflictStrategy": {
+            "title": "Conflictstrategy",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ImportCountsOut"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ImportErrorOut"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sourceFormat": {
+            "title": "Sourceformat",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "sourceFormat",
+          "filename",
+          "conflictStrategy",
+          "counts",
+          "rows",
+          "errors",
+          "createdAt"
+        ],
+        "title": "ImportPreviewOut",
+        "type": "object"
+      },
+      "ImportRowOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Animeid"
+          },
+          "animeTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Animetitle"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "differences": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Differences",
+            "type": "array"
+          },
+          "existingVersion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existingversion"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "title",
+          "category"
+        ],
+        "title": "ImportRowOut",
         "type": "object"
       },
       "Kind": {
@@ -3492,6 +3822,133 @@
         ]
       }
     },
+    "/api/v1/imports/preview": {
+      "post": {
+        "operationId": "api_imports_preview_import_view",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "conflictStrategy": {
+                    "default": "keep_local",
+                    "title": "Conflictstrategy",
+                    "type": "string"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreviewOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Preview Import View",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{job_id}": {
+      "get": {
+        "operationId": "api_imports_get_import_job_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Import Job View",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{job_id}/commit": {
+      "post": {
+        "operationId": "api_imports_commit_import_job_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCommitOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Commit Import Job View",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
     "/api/v1/library": {
       "get": {
         "operationId": "api_library_list_library",
@@ -4152,6 +4609,27 @@
           }
         ],
         "summary": "Export Me",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/export/csv": {
+      "get": {
+        "description": "Export CSV UTF-8 dei propri record, con neutralizzazione formule.",
+        "operationId": "api_me_export_me_csv",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Export Me Csv",
         "tags": [
           "me"
         ]
