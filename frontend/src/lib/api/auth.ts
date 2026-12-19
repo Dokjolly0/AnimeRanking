@@ -141,7 +141,25 @@ export type TotpSetupOutcome =
   | { status: "setup"; secret: string; totpUrl: string }
   | { status: "error"; message: string };
 
-export async function fetchTotpSetup(): Promise<TotpSetupOutcome> {
+let totpSetupInflight: Promise<TotpSetupOutcome> | null = null;
+
+/**
+ * Recupera lo stato TOTP una sola volta per richieste concorrenti.
+ *
+ * L'endpoint allauth rigenera il segreto in sessione a ogni GET non
+ * autenticato di setup: due GET parallele (es. doppio effetto React StrictMode
+ * in sviluppo) restituirebbero segreti diversi e la sessione conserverebbe
+ * quello sbagliato rispetto a quello mostrato all'utente.
+ */
+export function fetchTotpSetup(): Promise<TotpSetupOutcome> {
+  if (totpSetupInflight) return totpSetupInflight;
+  totpSetupInflight = fetchTotpSetupInternal().finally(() => {
+    totpSetupInflight = null;
+  });
+  return totpSetupInflight;
+}
+
+async function fetchTotpSetupInternal(): Promise<TotpSetupOutcome> {
   try {
     const response = await fetch(`${HEADLESS}/account/authenticators/totp`, {
       credentials: "include",
