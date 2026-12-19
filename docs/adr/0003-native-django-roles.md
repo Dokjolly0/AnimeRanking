@@ -3,6 +3,7 @@
 - **Stato:** Accettata
 - **Data:** 2026-12-19
 - **Decisione collegata:** §3.2, §12.1 di [`plan.md`](../../plan.md)
+- **Esito implementazione:** gruppo nativo `Admin` creato via migration e permessi `view_user`/`change_user` sincronizzati in `post_migrate`; service transazionali in `apps/accounts/services.py`; protezione dell'ultimo Super Admin e restrizioni `UserAdmin` verificate in `backend/tests/test_roles.py`.
 
 ## Contesto
 

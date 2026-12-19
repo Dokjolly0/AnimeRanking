@@ -63,6 +63,10 @@ Variabili lette da `base.py`: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOW
 
 Stack: Django + `django-allauth` headless (client browser), sessioni DB, CSRF, MFA TOTP. Dettagli, endpoint e flussi in [`docs/development/auth.md`](auth.md). Django Admin è protetto dallo stesso flusso MFA: il login nativo `/admin/login/` è disabilitato/rediretto e `has_permission` richiede `is_staff` + MFA attiva.
 
+## Ruoli e permessi
+
+Fonte unica: gruppi e permessi nativi Django. Gruppo `Admin` (view/change utenti ordinari), service transazionali per sospensione, riattivazione, cambio accessi ed eliminazione, protezione dell'ultimo Super Admin, restrizioni nel Django Admin. Dettagli in [`docs/development/roles.md`](roles.md).
+
 ## Utente custom e ruoli
 
 `apps.accounts.User` estende `AbstractUser` e non ha una colonna `role`: il ruolo mostrato (`role_label`) è derivato da `is_superuser`/`is_staff` secondo ADR-0003. Campi aggiuntivi: `display_name`, `avatar_url`, `status` (`ACTIVE`/`SUSPENDED`/`DELETING`), `locale`, `timezone`, `created_at`, `updated_at`. Email unica e normalizzata.

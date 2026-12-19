@@ -8,6 +8,8 @@ class AccountsConfig(AppConfig):
     verbose_name = "Account"
 
     def ready(self) -> None:
+        from apps.accounts.permissions import connect_post_migrate_receiver
         from apps.accounts.signals import connect_signal_receivers
 
         connect_signal_receivers()
+        connect_post_migrate_receiver(self)
