@@ -5,11 +5,13 @@ from ninja.errors import HttpError
 
 from api.auth import router as auth_router
 from api.catalog import router as catalog_router
+from api.dashboard import router as dashboard_router
 from api.errors import handle_http_error
 from api.health import router as health_router
 from api.library import router as library_router
 from api.me import router as me_router
 from api.rankings import router as rankings_router
+from api.stats import router as stats_router
 
 api = NinjaAPI(
     title="AnimeRank API",
@@ -30,3 +32,5 @@ api.add_router("/me", me_router)
 api.add_router("/anime", catalog_router)
 api.add_router("/library", library_router)
 api.add_router("/rankings", rankings_router)
+api.add_router("/dashboard", dashboard_router)
+api.add_router("/stats", stats_router)

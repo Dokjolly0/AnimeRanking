@@ -223,7 +223,7 @@ def _library_queryset(user):
     )
 
 
-def _item(entry: UserAnime) -> LibraryItemOut:
+def library_item(entry: UserAnime) -> LibraryItemOut:
     data = serialize_tracking(entry)
     data["anime"] = anime_summary(entry.anime)
     return LibraryItemOut.model_validate(data)
@@ -291,7 +291,7 @@ def list_library(
             salt=LIST_CURSOR_SALT,
         )
     return LibraryListResponse(
-        items=[_item(entry) for entry in rows],
+        items=[library_item(entry) for entry in rows],
         total=total,
         next_cursor=next_cursor,
     )
