@@ -1,17 +1,26 @@
 # AnimeRank — Piano di progetto e specifica funzionale
 
 > **Nome provvisorio:** AnimeRank  
-> **Versione del documento:** 1.1 — 18 dicembre 2026  
+> **Versione del documento:** 1.2 — 19 dicembre 2026  
 > **Stato:** proposta rivista per lo sviluppo, non applicazione già implementata  
 > **Destinazione:** web app responsive, inizialmente privata, predisposta per più utenti e self-hosting.  
-> **Direzione architetturale:** backend Python/Django (dominio, auth, sessioni, admin, API OpenAPI) + frontend Next.js solo di presentazione; PostgreSQL; stesso dominio tramite reverse proxy. Dettagli e vincoli in §13.
+> **Direzione architetturale e stack definitivo:** frontend Next.js + TypeScript (Tailwind CSS + shadcn/ui); backend Python/Django con API REST Django Ninja; autenticazione Django + `django-allauth`; PostgreSQL; reverse proxy Caddy; Docker Compose; test pytest + Playwright; monorepo Git. Dettagli e vincoli in §13.
+>
+> **Prossimo traguardo:** **AnimeRank v0.1 — Tracker personale**, comprendente ricerca e schede anime, voti esterni tramite fonte autorizzata, ranking generale e per genere, filtri combinabili, tracking, voti personali, preferiti, note, dashboard, export e backup (§20).
 
-### Modifiche principali della versione 1.1
+### Modifiche principali della versione 1.2
+
+- **Roadmap per versioni v0.1 → v1.0** al posto della separazione MVP-A/MVP-B: il provider esterno viene cercato da subito, in parallelo alle fondamenta, e il **catalogo manuale diventa fallback**, non un traguardo separato da attendere. La v0.1 comprende i voti esterni tramite fonte autorizzata (§2, §14, §20).
+- **Scope v0.1 asciugato:** subito autenticazione sicura, isolamento dati, ruoli/permessi, backup/ripristino, test, Docker Compose, ranking personale, export JSON; **rimandati** (non eliminati) registrazione pubblica, amicizie, ranking bayesiano, moderazione avanzata, ottimizzazioni premature delle query, worker dedicati, aggregati community e statistiche complesse.
+- **Precisazioni recepite:** MFA obbligatoria anche per l'accesso a Django Admin (nessun bypass del login nativo); logout dalla sessione corrente distinto da logout da tutti i dispositivi; cursore di paginazione firmato e validato, non solo Base64; ruoli e permessi basati sull'auth nativa Django senza duplicazioni; aggiunta rapida di un anime mancante dall'interfaccia principale per il proprietario (§3, §6, §12, §16, §21).
+- **Stack definitivo:** Caddy come reverse proxy, monorepo Git, `django-allauth` per l'autenticazione, pytest + Playwright per i test (§13, §18).
+- **Rimozione di ridondanze e complessità non necessarie:** niente worker dedicato o coda in v0.1 (solo management command/cron), niente indici compositi o tuning avanzato prima di misurazioni reali, niente formula bayesiana prima di dati e consenso reali.
+
+### Modifiche della versione 1.1 (storico)
 
 - Passaggio dall'ipotesi Next.js full-stack a **Django + Next.js** con confini vincolanti: Django è l'unico proprietario di dominio, autenticazione, sessioni, admin e API; Next.js non accede al database e non implementa autenticazione (§13, §16).
-- Separazione esplicita tra **MVP-A** (privato, catalogo manuale, senza dipendenze esterne) e **MVP-B** (valutazioni e ranking esterni, subordinato al gate provider) (§2, §14).
-- Provider esterno trasformato in **gate bloccante con data e ADR**, con fallback manuale e verifica dell'API ufficiale MyAnimeList oltre a Jikan (§14).
-- **Walking skeleton** e scope P0 ridotto: admin tramite Django Admin personalizzato, export CSV spostato in P1, stime con incertezza dichiarata (§12, §19, §20).
+- Provider esterno valutato con **gate documentato in ADR**, fallback manuale e verifica dell'API ufficiale MyAnimeList oltre a Jikan (§14).
+- **Walking skeleton** e scope ridotto: admin tramite Django Admin personalizzato, export CSV spostato in P1, stime con incertezza dichiarata (§12, §19, §20).
 - Aggiunte: specifiche UX/accessibilità (§5.5), contratto API/errori/cursori (§16.3), ricerca titoli e ciclo di vita dati (§15), auth/sessioni/CSRF (§3.5), backup con gestione chiavi e prove di ripristino (§18.4).
 - Aggiunto **registro decisioni (ADR)** e nuovi rischi legati al doppio runtime (§22).
 
@@ -56,7 +65,7 @@ Il focus iniziale è un'esperienza individuale, particolarmente utile per scopri
 ### 1.2 Obiettivi principali
 
 - Tenere traccia di tutti gli anime che si vogliono vedere, che si stanno guardando e che sono stati completati.
-- Assegnare un voto personale a ogni anime e confrontarlo con la valutazione della community esterna (MVP-B, solo con fonte autorizzata; il voto personale e il ranking personale non dipendono da essa).
+- Assegnare un voto personale a ogni anime e confrontarlo con la valutazione della community esterna (in v0.1 tramite fonte autorizzata; il voto personale e il ranking personale restano indipendenti e utilizzabili anche se il provider non risponde).
 - Creare classifiche personali e generali, anche per generi o combinazioni di generi.
 - Avere il controllo sui propri dati e sui criteri del ranking.
 - Rendere possibile la futura condivisione con amici senza riscrivere il backend.
@@ -84,44 +93,61 @@ Il focus iniziale è un'esperienza individuale, particolarmente utile per scopri
 
 ## 2. Perimetro e priorità
 
-Legenda: **P0** = requisito MVP-A; **P0\*** = requisito MVP-B, subordinato al gate provider; **P1** = ampliamento personale; **P2** = condivisione; **P3** = funzionalità evolute.
+Il progetto segue una **roadmap per versioni**, non una divisione in due MVP separati. La colonna "Versione" indica la prima release in cui una funzionalità è prevista; i requisiti rimandati restano nel piano e non vanno sviluppati prima che siano effettivamente necessari. Per brevità, nei capitoli funzionali successivi **P0** equivale a v0.1, **P1** a v0.2–v0.3, **P2** a v0.4–v0.5 e **P3** a dopo v1.0.
 
-**Due traguardi distinti:**
-
-- **MVP-A — Privato e indipendente (P0):** catalogo manuale curato, tracking completo, voto personale, ranking personale, dashboard, export JSON, amministrazione tramite Django Admin personalizzato e backup verificati. È utile e completo senza alcuna fonte esterna e si può rilasciare in autonomia.
-- **MVP-B — Esterno (P0\*):** aggiunge voto della community esterna e ranking esterno solo dopo il superamento del gate provider (§14.5). Non blocca il rilascio di MVP-A e non va simulato con dati fittizi.
-
-| Funzionalità | Priorità | Note |
+| Versione | Tema | Contenuto principale |
 |---|---|---|
-| Account, login e logout | P0 | Primo account Super Admin; registrazione chiusa; Django proprietario di sessioni e CSRF |
-| Catalogo locale manuale e ricerca anime | P0 | Record manuali curati dall'admin; adapter provider fittizio per i test |
-| Scheda anime | P0 | Copertina, informazioni, stato personale |
-| Watchlist, in visione, completati, in pausa, abbandonati | P0 | Stati mutuamente esclusivi |
-| Progresso episodi | P0 | Aggiornamento rapido, atomico e persistente |
-| Voto personale decimale | P0 | Facoltativo, scala 1–10, salvato in decimi interi |
-| Voto della community esterna | P0* | MVP-B; vincolato alla disponibilità e ai permessi del provider |
-| Ranking personale | P0 | Generi, formati, anni, stati, ordinamento e spareggi |
-| Ranking community esterna | P0* | MVP-B; ambito e filtri devono essere supportati e dichiarati dalla fonte |
-| Preferiti e note personali | P0 | Indipendenti dallo stato di visione |
-| Dashboard essenziale | P0 | Liste, riepilogo, scorciatoie |
-| Export JSON dei dati propri | P0 | Export CSV in P1; da non rimandare alla fase social |
-| Backup e ripristino documentati | P0 | Dump PostgreSQL cifrato, chiave gestita a parte, prova di restore registrata |
-| Amministrazione minima (Django Admin + CLI) | P0 | Utenti, ruoli, configurazione, catalogo manuale, audit in sola lettura, salute del sistema |
-| Export CSV | P1 | Formato leggibile, con neutralizzazione formule |
-| Tag personali e valutazioni secondarie | P1 | Privacy e gestione spoiler |
-| Ranking manuale e salvataggio filtri | P1 | Separati dal voto numerico |
-| Statistiche avanzate | P1 | Analisi dei gusti, confronti |
-| Importazione liste esterne | P1 | Anteprima, associazione, deduplicazione |
-| Eventuale UI admin dedicata o API admin JSON | P1 | In P0 l'amministrazione passa da Django Admin |
-| Inviti, profili e amicizie | P2 | Registrazione pubblica non necessaria |
-| Voti e ranking degli amici | P2 | Solo dati autorizzati |
-| Community interna aggregata | P2 | Consenso e soglia anti-identificazione |
-| Liste condivise e consigli | P3 | Collaborazione |
-| Raccomandazioni personalizzate | P3 | Prima formule semplici, poi optional avanzati |
+| **v0.1** | Tracker personale (MVP) | Account personale e Super Admin; ricerca e schede anime; watchlist e stati di visione; progresso episodi; voti personali decimali; voti esterni tramite fonte autorizzata; ranking generale e per genere; filtri combinabili; preferiti e note personali; dashboard; export JSON e backup |
+| **v0.2** | Valutazioni avanzate | Valutazioni secondarie, tag personali e filtri per tag/spoiler |
+| **v0.3** | Organizzazione e analisi | Ranking manuali, filtri salvati, statistiche avanzate, import ed export CSV |
+| **v0.4** | Condivisione privata | Inviti, profili, amicizie, blocco e privacy per amici |
+| **v0.5** | Community | Ranking community e confronto con gli amici, aggregati con consenso e soglie |
+| **v1.0** | Piattaforma completa e stabile | Consolidamento delle funzionalità precedenti; funzionalità pubbliche solo se necessarie e con requisiti dedicati |
 
-\* In assenza di una fonte autorizzata, l'app permette comunque il tracking e il ranking personale. Non mostra punteggi esterni inventati, né presenta dati fittizi come reali. Completare l'integrazione con una fonte lecita resta un requisito per dichiarare concluso MVP-B, non MVP-A.
+**Cosa è subito in v0.1 e cosa è rimandato.** Lo scopo è evitare overengineering senza cancellare funzionalità future:
 
-**Non obiettivi dell'MVP:** streaming, download di episodi, gestione manga, monetizzazione, social network generalista, app mobile nativa, copia grafica di portali esistenti, catalogazione non autorizzata dell'intero archivio di un altro servizio.
+| Subito in v0.1 | Rimandato (non prima che serva) |
+|---|---|
+| Autenticazione sicura (Django + `django-allauth`, MFA anche su Django Admin) | Registrazione pubblica |
+| Isolamento dei dati degli utenti, ruoli e permessi tramite auth nativa Django | Amicizie e profili social |
+| Backup e ripristino, export JSON, Docker Compose | Ranking bayesiano (v0.5 o futuro, solo con dati reali) |
+| Test funzionali e di sicurezza | Moderazione avanzata |
+| Ranking personale, preferiti, note, dashboard | Ottimizzazioni avanzate delle query e indici compositi |
+| Catalogo esterno autorizzato + catalogo manuale di fallback con aggiunta rapida | Worker/queue dedicati |
+| Ricerca anime, schede, filtri combinabili | Aggregati della community |
+| | Statistiche complesse |
+
+**Nota sul provider esterno.** La ricerca di un provider utilizzabile legittimamente parte in M0, in parallelo alle fondamenta, e l'integrazione con la fonte autorizzata è prevista nella **v0.1**: senza di essa il tracker richiederebbe di inserire a mano centinaia di titoli. Il **catalogo manuale è soprattutto un fallback** e un'utilità di aggiunta rapida, non un traguardo separato da completare prima di iniziare il provider. Il gate di §14.5 resta obbligatorio per l'attivazione in produzione; se nessuna fonte fosse autorizzata in tempo, lo sviluppo del fallback non si blocca e non vengono mostrati punteggi inventati, ma l'integrazione esterna resta un obiettivo aperto della v0.1 e non viene dichiarata conclusa.
+
+| Funzionalità | Versione | Note |
+|---|---|---|
+| Account personale, login e logout | v0.1 | Primo account Super Admin; niente registrazione pubblica |
+| Catalogo e ricerca da provider esterno autorizzato | v0.1 | Integrazione ricercata da M0 e prevista nella v0.1; gate §14.5 per l'attivazione in produzione |
+| Catalogo manuale di fallback e aggiunta rapida | v0.1 | Record locali; il proprietario aggiunge un anime mancante dall'interfaccia principale |
+| Scheda anime | v0.1 | Copertina, informazioni, stato personale; dati esterni solo se leciti |
+| Watchlist, in visione, completati, in pausa, abbandonati | v0.1 | Stati mutuamente esclusivi |
+| Progresso episodi | v0.1 | Aggiornamento rapido, atomico e persistente |
+| Voto personale decimale | v0.1 | Facoltativo, scala 1–10, salvato in decimi interi |
+| Voto della community esterna | v0.1 | Tramite fonte autorizzata; dati mancanti mostrati come non disponibili, mai inventati |
+| Ranking generale e per genere (personale ed esterno) | v0.1 | Filtri combinabili; ambito e limiti della fonte dichiarati |
+| Preferiti e note personali | v0.1 | Indipendenti dallo stato di visione |
+| Dashboard essenziale | v0.1 | Liste, riepilogo, scorciatoie |
+| Export JSON dei dati propri | v0.1 | Formato completo e versionato |
+| Backup e ripristino documentati | v0.1 | Dump PostgreSQL cifrato, chiave gestita a parte, prova di restore registrata |
+| Amministrazione minima (Django Admin + CLI) | v0.1 | Utenti, ruoli/permessi, configurazione, catalogo, audit in sola lettura, salute; dati privati esclusi |
+| Valutazioni secondarie e tag personali | v0.2 | Privacy e gestione spoiler |
+| Ranking manuale e salvataggio filtri | v0.3 | Separati dal voto numerico |
+| Statistiche avanzate | v0.3 | Analisi dei gusti e confronti, dopo uso reale |
+| Importazione liste esterne ed export CSV | v0.3 | Anteprima, associazione, deduplicazione; CSV con neutralizzazione formule |
+| Eventuale UI admin dedicata o API admin JSON | Non pianificato | In v0.1 l'amministrazione passa da Django Admin; solo se necessaria in seguito |
+| Inviti, profili e amicizie | v0.4 | Registrazione pubblica non necessaria |
+| Voti e ranking degli amici, confronto | v0.5 | Solo dati autorizzati |
+| Community interna aggregata | v0.5 | Consenso, soglie anti-identificazione; ranking bayesiano solo se necessario |
+| Registrazione pubblica | Dopo v1.0 | Solo con verifica email, antiabuso, moderazione e requisiti privacy dedicati |
+| Liste condivise e consigli | Dopo v1.0 | Collaborazione |
+| Raccomandazioni personalizzate | Dopo v1.0 | Prima formule semplici, poi eventuali avanzamenti |
+
+**Non obiettivi della v0.1:** registrazione pubblica, amicizie, chat, feed social, ranking bayesiano, aggregati community, statistica complessa, worker dedicati, streaming, download di episodi, gestione manga, monetizzazione, app mobile nativa, copia grafica di portali esistenti, catalogazione non autorizzata dell'archivio di un altro servizio.
 
 ## 3. Utenti, ruoli e accessi
 
@@ -145,13 +171,21 @@ Un unico account può svolgere due funzioni: usare normalmente l'app e amministr
 | Invitare nuovi utenti | Sì | Sì, se abilitato | No |
 | Sospendere / riattivare utenti ordinari | Sì | Sì | No |
 | Moderare contenuti pubblici | Sì | Sì | No |
-| Modificare ruoli | Sì | No | No |
+| Modificare ruoli, gruppi/permessi e flag staff/superuser | Sì | No | No |
 | Cambiare modalità di registrazione | Sì | No | No |
 | Configurare provider e sistema | Sì | No | No |
 | Accedere ai log amministrativi | Sì | Limitati alla moderazione | No |
 | Gestire procedure di backup | Sì | No | No |
 | Modificare voti e liste di un altro utente | No | No | No |
 | Consultare liberamente note e liste private altrui | No | No | No |
+
+**Implementazione senza duplicare i permessi.** La tabella sopra è la matrice funzionale, non un secondo archivio di ruoli: la fonte unica di verità è l'autenticazione nativa di Django (`Group`, `Permission`, `is_staff`, `is_superuser`).
+
+- **Super Admin** = utente attivo con `is_superuser=True`, creato da `bootstrap_admin`; l'ultimo Super Admin attivo è protetto (§3.5).
+- **Admin** = utente attivo con `is_staff=True` e appartenente al gruppo `Admin`, a cui una data migration assegna permessi Django espliciti per le sole azioni consentite (utenti ordinari, inviti in v0.4, moderazione in v0.5). Non può modificare `is_superuser`, `is_staff` di altri, gruppi, configurazione, provider o backup.
+- **User** = utente attivo autenticato senza `is_staff`; opera solo sui propri dati tramite controlli di ownership in query e service.
+- Il codice usa `user.has_perm(...)` e permission class Django Ninja che delegano a Django, più controlli object-level nello strato service/query. Non esistono costanti di permesso parallele, colonne `role` autorevoli né controlli sparsi `role == ...`. L'etichetta di ruolo mostrata in UI è derivata da `is_superuser`/`is_staff`/gruppi, non memorizzata come campo separato.
+- Assegnazione di gruppi e flag `is_staff`/`is_superuser` passa da service dedicati con audit e protezioni gerarchiche; l'admin di Django modifica gruppi e permessi nativi, non un sistema parallelo.
 
 Un eventuale accesso straordinario a dati privati per assistenza deve essere una funzione distinta, limitata, motivata, autorizzata e registrata. Non fa parte dell'MVP. L'amministratore del server ha comunque tecnicamente accesso al database: non promettere cifratura end-to-end delle informazioni se non viene implementata.
 
@@ -172,18 +206,20 @@ Primo avvio:
 
 ### 3.4 Gestione dell'account
 
-Username unico (normalizzato), nome visualizzato, avatar opzionale, preferenza lingua, timezone, privacy e ruolo. L'email non viene mai mostrata a visitatori. Stati: attivo, sospeso, in eliminazione. Una sospensione revoca le sessioni; la riattivazione non riutilizza le vecchie sessioni. Prevedere recupero accesso e cambio credenziali coerenti con il sistema di autenticazione scelto.
+Username unico (normalizzato), nome visualizzato, avatar opzionale, preferenza lingua, timezone e privacy. Il ruolo non è un campo separato: è derivato dai permessi/flag nativi di Django (§3.2). L'email non viene mai mostrata a visitatori. Stati: attivo, sospeso, in eliminazione. Una sospensione revoca tutte le sessioni; la riattivazione non riutilizza le vecchie sessioni. Nelle impostazioni l'utente dispone di due azioni distinte: logout dalla sessione corrente e logout da tutti i dispositivi. Prevedere recupero accesso e cambio credenziali coerenti con `django-allauth`.
 
 ### 3.5 Autenticazione, sessioni e CSRF (Django proprietario)
 
 - **Unico proprietario:** identità, credenziali, sessioni, MFA, reset e logout appartengono a Django. Il frontend Next.js non usa Auth.js/next-auth, non conserva token in localStorage e non decide se un utente è autenticato: mostra solo lo stato restituito dall'API.
 - **Sessioni:** sessioni Django su database (`SESSION_ENGINE` DB), revocabili server-side; cookie di sessione `Secure`, `HttpOnly`, `SameSite=Lax`, path `/`, nome con prefisso `__Host-` in produzione; durata e scadenza configurabili. Nessun JWT di sessione lato browser.
 - **CSRF:** protezione CSRF nativa di Django attiva su ogni richiesta non sicura; il frontend legge il cookie CSRF non HttpOnly e invia `X-CSRFToken`; `CSRF_TRUSTED_ORIGINS` limitato esattamente a `APP_BASE_URL`. Nessuna deroga generale, nessun CORS aperto in produzione.
-- **Implementazione:** opzione consigliata da verificare in M0: `django-allauth` in modalità headless (endpoint JSON per login, logout, reset, verifica email, MFA/TOTP, eventuale OIDC). Alternativa: endpoint Django Ninja dedicati sopra l'auth nativa di Django. In entrambi i casi l'API resta sotto `/api/v1` e documentata da OpenAPI.
-- **MFA:** TOTP richiesta per il Super Admin in produzione, con codici di recupero salvati come hash; per Admin opzionale, consigliata. Se in M0 la libreria scelta non coprisse MFA, implementarla con libreria mantenuta (es. django-otp) prima del rilascio, non dopo.
-- **Revoca immediata:** logout, sospensione, disattivazione, cambio password/reset e cambio ruolo invalidano lato server le sessioni esistenti (logout di tutte le sessioni dell'utente); la richiesta successiva con vecchio cookie riceve 401. La riattivazione non ripristina sessioni precedenti. Test obbligatorio T27.
+- **Implementazione:** **Django + `django-allauth`** come stack definitivo. In M0 si verifica la modalità headless/API della versione corrente per coprire login, logout, reset password, verifica email, MFA/TOTP ed eventuale OIDC; i relativi endpoint sono montati sotto `/api/v1/auth/` e documentati nello stesso schema OpenAPI. Eventuali endpoint Django Ninja aggiuntivi incapsulano service di `allauth`, non duplicano l'autenticazione.
+- **MFA e Django Admin:** TOTP obbligatoria per il Super Admin in produzione e per **qualsiasi utente che acceda a Django Admin**, con codici di recupero salvati come hash. Il login nativo di Django Admin non passa da tutte le protezioni di `django-allauth`: va quindi **disabilitato o rediretto** al login dell'app, e l'accesso a `/admin/` deve richiedere sessione autenticata tramite `allauth` più MFA verificata (custom `AdminSite.has_permission`/middleware). Un account staff senza MFA non deve poter entrare in `/admin/` nemmeno conoscendo l'URL diretto o il form di login nativo. Test obbligatorio T30. Se la libreria non coprisse MFA nella versione scelta, integrare libreria mantenuta (es. django-otp) prima del rilascio.
+- **Logout dalla sessione corrente:** `POST /api/v1/auth/logout` termina solo la sessione corrente e cancella il cookie; le altre sessioni dell'utente su altri dispositivi restano attive.
+- **Logout da tutti i dispositivi:** `POST /api/v1/auth/logout-all` (e azione dedicata in Impostazioni con conferma "Esci da tutti i dispositivi") revoca tutte le sessioni dell'utente lato server.
+- **Revoca per eventi di sicurezza:** sospensione, disattivazione, cambio permessi/ruolo, reset/cambio password e revoca amministrativa revocano **tutte** le sessioni lato server; la richiesta successiva con vecchio cookie riceve 401. La riattivazione non ripristina sessioni precedenti. Test obbligatori T27 (sessione corrente), T29 (tutti i dispositivi/eventi di sicurezza).
 - **Password e recupero:** hashing moderno tramite Django con Argon2 preferito (libreria mantenuta, nessuna crittografia artigianale); policy ragionevole e messaggi neutri; recupero solo se l'email è configurata e verificata, altrimenti flusso amministrativo documentato.
-- **Rate limiting:** login, reset, inviti e operazioni sensibili protetti con `django-axes` e throttle Django Ninja; contatori in PostgreSQL (condivisi tra worker), niente Redis nell'MVP. Risposte 429 con `Retry-After`; soglie configurabili e testate.
+- **Rate limiting:** login, reset, inviti e operazioni sensibili protetti con `django-axes` e throttle Django Ninja; contatori in PostgreSQL (condivisi tra i processi API), niente Redis nell'MVP. Risposte 429 con `Retry-After`; soglie configurabili e testate.
 - **Bootstrap:** un management command locale (`bootstrap_admin`) crea il primo Super Admin con password scelta o link monouso a scadenza; nessuna credenziale predefinita, nessun wizard pubblico. Il comando rifiuta di operare se esiste già un proprietario senza conferma esplicita.
 - **Protezione dell'ultimo amministratore:** la retrocessione/sospensione/eliminazione dell'ultimo Super Admin attivo è bloccata in transazione con lock sulla riga (`select_for_update`) e testata anche con richieste concorrenti; l'operazione passa da service dedicati, non da semplici modifiche dirette in admin.
 
@@ -247,12 +283,12 @@ I nomi e i voti dei singoli utenti non diventano pubblici solo perché il loro v
 | Ranking | /rankings | Fonte, generi, filtri e classifica |
 | Lista personalizzata | /collections/[id] | Ranking manuale o filtro salvato |
 | Statistiche | /stats | Distribuzione dei voti, generi e attività |
-| Impostazioni | /settings | Account, privacy, import/export |
+| Impostazioni | /settings | Account, privacy, logout ("Esci" / "Esci da tutti i dispositivi"), import/export |
 | Community (P2) | /community | Amici, inviti, ricerca profili |
 | Profilo condiviso (P2) | /users/[username] | Contenuti consentiti |
 | Admin | /admin/ | Django Admin personalizzato: controllo di piattaforma |
 
-Le route Next.js sono solo presentazione: controllo di accesso, ruoli e visibilità sono applicati da Django a ogni richiesta API. Le pagine possono essere renderizzate lato server (Server Components) o lato client, ma non contengono logica di dominio né accesso diretto al database. `/admin/` è servito da Django, non è una pagina Next in P0.
+Le route Next.js sono solo presentazione: controllo di accesso, ruoli e visibilità sono applicati da Django a ogni richiesta API. Le pagine possono essere renderizzate lato server (Server Components) o lato client, ma non contengono logica di dominio né accesso diretto al database. `/admin/` è servito da Django, non è una pagina Next nella v0.1.
 
 ### 5.2 Direzione visiva proposta
 
@@ -296,6 +332,7 @@ L'interfaccia deve prevedere skeleton di caricamento, assenza di risultati, dati
 - **Copy italiano definito:** messaggi per 401 ("Sessione scaduta: accedi di nuovo"), 409 versione ("Questo titolo è stato aggiornato in un'altra scheda: ricarica per applicare la modifica"), dato esterno mancante ("Non disponibile dalla fonte"), dato scaduto ("Ultimo aggiornamento: data — fonte non raggiungibile"), provider offline, export in corso/completato, rate limit ("Troppi tentativi: riprova tra N minuti"). Il frontend mappa i codici errore stabili del backend, non mostra messaggi grezzi.
 - **Stati dati:** skeleton con struttura coerente al contenuto; empty state con azione primaria; "Non disponibile" distinto da 0 e da "Non valutato"; badge della fonte e data di aggiornamento su ogni valore esterno; posizione di ranking sempre accompagnata da numero risultati e ambito.
 - **Form e validazione:** label esplicite, errori inline associati al campo, blocco del doppio submit durante le mutazioni, valori decimali accettati con virgola o punto e convertiti lato backend con `Decimal`; niente fiducia nella validazione client.
+- **Sessione e logout:** in Impostazioni le due azioni sono distinte e non ambigue: "Esci" chiude solo questo dispositivo; "Esci da tutti i dispositivi" richiede conferma esplicita e chiude tutte le sessioni. Dopo un logout la UI torna al login senza esporre dati in cache.
 - **Performance percepita:** richieste di lettura aggregate nei Server Components di Next; nessun waterfall di fetch evitabile; skeleton immediato; prestazioni misurate, non dichiarate.
 
 ## 6. Catalogo ed esplorazione
@@ -305,6 +342,8 @@ L'interfaccia deve prevedere skeleton di caricamento, assenza di risultati, dati
 Ricerca per titolo italiano/inglese/originale, romanizzato e sinonimi disponibili. Trim della query, debounce lato client, paginazione lato server, nessuna richiesta per ogni singolo tasto. Risultati con titolo, copertina, anno, formato, stato e valutazione esterna disponibile.
 
 L'utente aggiunge una scheda alla propria lista con un'azione esplicita. Il backend risolve l'identità dell'anime e impedisce duplicati per lo stesso riferimento provider. L'aggiunta non duplica i metadati per ogni utente.
+
+**Aggiunta rapida di un anime mancante (v0.1, proprietario).** Se la ricerca non trova un titolo — perché il provider non lo copre, non risponde o non è configurato — il proprietario può creare subito un record manuale **dall'interfaccia principale** (Esplora o stato vuoto dei risultati), senza aprire Django Admin. Il permesso è del Super Admin (o di un permesso Django esplicito `catalog.add_anime`, se in futuro concesso). Il form rapido richiede il titolo e espone opzionalmente formato, anno, numero episodi, generi, durata e copertina; la creazione passa da `POST /api/v1/anime` con gli stessi service, validazione, deduplicazione e audit usati da Django Admin. Al salvataggio si torna al contesto di ricerca con il nuovo anime selezionabile e aggiungibile alla lista. Le copertine manuali non vengono scaricate da URL arbitrari: solo proxy/allowlist sicuri o upload controllato. I record manuali sono marcati `origin=MANUAL` e potranno essere associati a un provider solo tramite mapping curato, mai per solo titolo. Gli utenti senza permesso non vedono il form e ricevono 403 dall'API.
 
 ### 6.2 Filtri
 
@@ -439,9 +478,9 @@ Dati fittizi, solo per validare la logica di ordinamento.
 - Filtro Romance OR Fantasy + personale: A, D, C, B.
 - Filtro Sopra community + Romance: A (+1,0), C (+0,2), B (−0,1); se il filtro richiede strettamente > 0, B è escluso.
 
-### 9.4 Stabilità degli aggregati
+### 9.4 Stabilità degli aggregati (rimandato: non prima della v0.5)
 
-In P2, mostrare sempre numero di contributori e media semplice. Per il ranking interno, opzionalmente utilizzare un punteggio bayesiano:
+Il ranking bayesiano **non fa parte della v0.1** né delle versioni v0.2–v0.4 e non va implementato finché non esistono dati reali, consenso e una necessità dimostrata. Nella community (v0.5) mostrare sempre numero di contributori e media semplice; solo in seguito, se utile, introdurre il punteggio bayesiano:
 
 **score = (v × R + m × C) / (v + m)**
 
@@ -528,22 +567,22 @@ Indicatore illustrativo: 100 × (1 − MAE / 9), dove MAE è la media delle diff
 
 ## 12. Amministrazione
 
-### 12.1 Amministrazione P0: Django Admin personalizzato + CLI
+### 12.1 Amministrazione v0.1: Django Admin personalizzato + CLI
 
-In P0 il pannello amministrativo è **Django Admin**, servito da Django su `/admin/` (stesso dominio, sessioni e MFA dell'applicazione). Non si costruisce una UI admin in Next.js né una API admin JSON dedicata: eventuali `/api/v1/admin/*` e una UI dedicata sono P1, solo se Django Admin si rivelerà insufficiente.
+Nella v0.1 il pannello amministrativo è **Django Admin**, servito da Django su `/admin/`. Non si costruisce una UI admin in Next.js né una API admin JSON dedicata: eventuali `/api/v1/admin/*` e una UI dedicata sono rimandate a dopo la v0.1 e solo se Django Admin si rivelerà insufficiente.
 
-- **Accesso e permessi:** Super Admin = superuser; Admin = gruppo staff con permessi limitati (utenti ordinari, in P2 inviti e moderazione). Nessun accesso a configurazione di sistema, ruoli o backup. MFA TOTP obbligatoria per il Super Admin in produzione; sessioni revocate su sospensione/cambio ruolo. Le azioni amministrative passano da service function testate, non da editing diretto di campi sensibili.
+- **Accesso, MFA e permessi:** si usano i gruppi e i permessi nativi di Django (§3.2), senza ruoli duplicati. Super Admin = utente `is_superuser=True`; Admin = `is_staff=True` + gruppo `Admin` con permessi limitati; nessun accesso a configurazione di sistema, gruppi/flag, provider o backup. **MFA TOTP è obbligatoria per chiunque acceda a `/admin/`, Super Admin compreso.** Il login nativo di `/admin/login/` è disabilitato o rediretto al flusso `django-allauth`; un custom `AdminSite`/middleware verifica sessione `allauth` + MFA verificata prima di consentire qualunque pagina admin (nessun bypass del form di login nativo). Sessioni revocate su sospensione/cambio permessi. Le azioni amministrative passano da service function testate, non da editing diretto di campi sensibili.
 - **Dashboard:** template admin con conteggi (account attivi/sospesi, titoli del catalogo locale, ultimi errori di integrazione), stato DB e stato dell'ultimo backup letto da un registro sicuro.
-- **Utenti:** ricerca, stato, sospensione/riattivazione (con logout di tutte le sessioni), revoca sessioni, assegnazione ruolo solo Super Admin; blocco dell'ultimo Super Admin attivo anche su richieste concorrenti; conferma e audit per azioni rischiose; gerarchia (Admin non modifica Super Admin o altri Admin).
+- **Utenti:** ricerca, stato, sospensione/riattivazione (con logout di tutte le sessioni), revoca sessioni, gestione gruppi/permessi e `is_staff`/`is_superuser` solo da parte del Super Admin; blocco dell'ultimo Super Admin attivo anche su richieste concorrenti; conferma e audit per azioni rischiose; gerarchia (Admin non modifica Super Admin o altri Admin).
 - **Configurazione:** modalità registrazione, provider attivo, feature flag, opzioni compatibili con i termini del provider; campi validati e modifiche registrate in audit; nessun segreto mostrato in chiaro (solo stato configurato/non configurato).
-- **Catalogo locale:** creazione/modifica record manuali, correzione di associazioni e duplicati, merge con conferma, invalidazione cache consentita; nessuna modifica massiva non tracciata.
+- **Catalogo locale:** gli stessi service di creazione/modifica record manuali sono usati dal form rapido nell'interfaccia principale (§6.1) e da Django Admin, che resta disponibile per correzioni, associazioni, merge con conferma e invalidazione cache consentita; nessuna modifica massiva non tracciata.
 - **Audit:** append-only (nessun update/delete da admin né dall'ORM applicativo; permessi solo lettura/aggiunta, eventuale trigger DB a protezione). Campi: actor, azione, risorsa, esito, timestamp, request id; esclusi segreti, note personali, token e corpi di richieste sensibili. Retention configurabile e documentata.
 - **Privacy nel pannello:** i modelli con dati personali (user_anime con note e voto, recensioni, collezioni private, preferenze) non sono registrati nell'admin oppure lo sono solo in forma redatta/aggregata; un Admin non può modificarli. Il pannello non è un lettore indiscriminato dei dati personali. L'operatore del server mantiene l'accesso tecnico al DB: non promettere cifratura end-to-end.
 - **Backup:** stato ultimo backup, data/ora ed esito dell'ultima prova di restore; il restore avviene solo da CLI/documentazione su ambiente isolato, mai da endpoint web.
 
-P2: gestione inviti, moderazione di contenuti pubblici, report di abuso, eventuali notifiche.
+v0.4+: gestione inviti; v0.5: moderazione di contenuti pubblici, report di abuso, eventuali notifiche.
 
-Operazioni tecniche di DB e backup restano riservate agli operatori del server e protette separatamente dalle sessioni web; i file statici dell'admin sono serviti da proxy/Whitenoise dopo `collectstatic`.
+Operazioni tecniche di DB e backup restano riservate agli operatori del server e protette separatamente dalle sessioni web; i file statici dell'admin sono serviti da Caddy/Whitenoise dopo `collectstatic`. Anche `/admin/` imposta `Cache-Control: no-store` sulle pagine autenticate.
 
 ## 13. Architettura tecnica
 
@@ -551,18 +590,21 @@ Operazioni tecniche di DB e backup restano riservate agli operatori del server e
 
 | Livello | Scelta | Motivazione |
 |---|---|---|
-| Backend, dominio, auth, admin | Python + Django (versione LTS corrente verificata) | Auth, sessioni, permessi, CSRF, admin, ORM e migrazioni inclusi e mantenuti |
-| API interne | Django Ninja (schema Pydantic) con OpenAPI generato e versionato | API tipizzate, validazione, documentazione e generazione client |
-| Database / migrazioni | PostgreSQL + Django ORM e migrazioni Django | Relazioni, vincoli, aggregazioni, ricerca full-text/trigram |
+| Backend, dominio, admin | Python + Django (versione LTS corrente verificata) | ORM, migrazioni, permessi nativi, CSRF, admin inclusi e mantenuti |
+| API REST | Django Ninja (schema Pydantic) con OpenAPI generato e versionato | API tipizzate, validazione, documentazione e generazione client |
+| Autenticazione | Django + `django-allauth` (MFA/TOTP anche su Django Admin) | Sessioni DB revocabili, login unico, protezione admin senza bypass del form nativo |
+| Database / migrazioni | PostgreSQL + Django ORM e migrazioni Django | Relazioni, vincoli, aggregazioni, ricerca titoli indicizzata |
 | Frontend / UI | Next.js + TypeScript, App Router | UI moderna e accessibile; solo presentazione e SSR, nessuna logica di dominio |
 | UI kit | Tailwind CSS + componenti shadcn/ui personalizzati | Interfaccia originale, coerenza e accessibilità |
 | Client API frontend | Client TypeScript generato da OpenAPI (`openapi-typescript` + `openapi-fetch` o equivalente) | Contratto unico, niente tipi duplicati a mano |
 | Validazione | Pydantic/Django Ninja lato server; eventuale validazione client solo per UX | Enforcement sempre lato server; nessuno schema duplicato come fonte di verità |
-| Background job | Management command + cron/scheduler container (Django-Q2, Huey, Procrastinate o equivalente solo se necessario) | Semplicità; niente Redis in MVP salvo necessità dimostrata |
-| Test | pytest + pytest-django + factory_boy, Playwright E2E, PostgreSQL reale (Testcontainers o servizio Compose), axe-core, contract/drift check OpenAPI | Copertura backend, integrazione, E2E e contratto |
+| Background job | Management command lanciati da cron dell'host o manualmente; **nessun worker/queue dedicato in v0.1** | Semplicità; valutare Huey/Procrastinate/Django-Q2 solo dopo necessità misurate |
+| Test | pytest + pytest-django + Playwright; PostgreSQL reale (Testcontainers o servizio Compose); axe-core; contract/drift check OpenAPI | Copertura backend, integrazione, E2E e contratto |
 | Runtime | Python supportato dalla versione Django scelta + Node.js LTS compatibile con Next.js | Stabilità e portabilità |
 | Packaging | `uv` (o equivalente) con lockfile Python + pnpm/npm con lockfile Node | Build riproducibili |
-| Deployment | Docker Compose: proxy, `web` (Next.js), `api` (Django), `db` (PostgreSQL), worker opzionale; solo il proxy esposto | Self-hosting riproducibile |
+| Reverse proxy | Caddy | TLS automatico, routing per percorso, header di sicurezza; unico servizio esposto |
+| Deployment | Docker Compose: `caddy`, `web` (Next.js), `api` (Django), `db` (PostgreSQL); solo il proxy è esposto | Self-hosting riproducibile |
+| Repository | Monorepo Git: `backend/`, `frontend/`, `docs/`, script e configurazione deploy | Un solo storico, versioni allineate, code review unica |
 
 Verificare prima di installare le versioni correnti e la compatibilità tra Django, Django Ninja, `django-allauth`/MFA, Next.js, client OpenAPI generato e runtime. Non assumere che una particolare modalità di auth, sessione o generatore sia supportata da una versione senza leggere la documentazione. La scelta Django + Next.js è un'architettura a due runtime: i vincoli in §13.5 esistono per non far crescere la complessità.
 
@@ -570,11 +612,11 @@ Verificare prima di installare le versioni correnti e la compatibilità tra Djan
 
 ```mermaid
 flowchart TD
-    B[Browser desktop / mobile] --> R[Reverse proxy HTTPS stesso dominio]
+    B[Browser desktop / mobile] --> R["Caddy - reverse proxy HTTPS stesso dominio"]
     R -->|"/ e pagine UI"| W["Next.js frontend - solo UI e SSR"]
     R -->|"/api/v1, /admin, /static"| A["Django API + auth + admin"]
     W -->|"API interna per letture SSR, cookie inoltrato"| A
-    A --> G[Sessioni, CSRF, autorizzazione]
+    A --> G[Sessioni, MFA, CSRF, autorizzazione]
     A --> T["Servizi di dominio: tracking, ranking, statistiche, export"]
     G --> DB[(PostgreSQL)]
     T --> DB
@@ -582,18 +624,16 @@ flowchart TD
     P --> E[API esterna autorizzata]
     P --> C[Cache ammessa dal provider]
     C --> DB
-    A --> J[Worker / scheduler opzionale]
-    J --> DB
     DB --> K[Backup cifrati, chiave gestita a parte]
 ```
 
-- **Stesso dominio tramite reverse proxy:** `/api/v1/*`, `/admin/*` e `/static/*` vanno a Django; tutto il resto va a Next.js. Cookie di sessione e CSRF sono same-origin: nessun CORS aperto in produzione, nessun `SameSite=None`, nessun token in localStorage.
+- **Stesso dominio tramite Caddy:** `/api/v1/*`, `/admin/*` e `/static/*` vanno a Django; tutto il resto va a Next.js. Cookie di sessione e CSRF sono same-origin: nessun CORS aperto in produzione, nessun `SameSite=None`, nessun token in localStorage.
 - **Next.js non accede al database**, non chiama i provider esterni, non detiene segreti e non implementa autenticazione. Per il rendering SSR legge l'API Django su rete interna inoltrando il cookie dell'utente, mai credenziali di servizio o impersonificazione.
 - **Unica superficie di mutazione:** l'API Django Ninja. Le mutazioni partono dal browser verso `/api/v1` con `X-CSRFToken`; le Server Actions/route handler di Next, se usate, sono solo glue di presentazione e non contengono regole di dominio. Le regole di autorizzazione stanno esclusivamente in Django.
 - **Contratto:** schema OpenAPI generato da Django e committato; la CI rigenera il client TypeScript e fallisce se il diff è non vuoto. Modifiche breaking solo con incremento di versione (`/api/v2`) o strategia additive documentata.
 - **Sviluppo locale:** un reverse proxy locale (o `rewrites` di Next dev) espone frontend e API sullo stesso host; `CSRF_TRUSTED_ORIGINS` e `ALLOWED_HOSTS` contengono solo l'origine configurata, mai wildcard.
 - **Sicurezza del browser:** Next imposta CSP con nonce e header di sicurezza per le pagine; Django imposta header, cookie e protezione CSRF per API/admin. Le immagini dei provider sono servite tramite proxy/allowlist, non tramite fetch arbitrario di URL forniti dall'esterno.
-- **Monolite modulare Django:** nessun microservizio; le app Django separano domini e condividono servizi. Worker/scheduler solo quando cleanup, aggiornamenti provider o aggregati lo richiedono.
+- **Monolite modulare Django:** nessun microservizio; le app Django separano domini e condividono servizi. **Nessun worker o coda dedicati in v0.1:** pulizia chiavi idempotenti scadute, cache provider scaduta e manutenzione sono management command lanciati da cron dell'host o manualmente. Un worker dedicato (Huey/Procrastinate/Django-Q2) si valuta solo quando esistono job frequenti misurati che lo richiedono.
 - **Identificativi interni indipendenti dai provider:** provider sostituibile senza migrare voti o liste.
 
 ### 13.3 Struttura repository proposta
@@ -664,20 +704,20 @@ Queste regole sono parte dell'architettura e vanno verificate in code review; so
 3. **Mutazioni solo via API Django.** Il browser invia mutazioni a `/api/v1/...` con cookie di sessione e header CSRF; Next Server Components fanno letture SSR tramite `INTERNAL_API_URL` inoltrando il cookie dell'utente. Nessuna server action Next scrive dati aggirando l'API.
 4. **Contratto generato.** Tipi e client frontend derivano da OpenAPI; nessun tipo di risposta scritto a mano duplicato. La CI esegue il drift check e fallisce su schema non aggiornato.
 5. **Stessa origine.** In produzione e staging cookie e API condividono il dominio tramite reverse proxy; CORS non è necessario. In sviluppo l'origine locale è una sola e configurata esplicitamente.
-6. **Nessun segreto nel frontend.** `DJANGO_SECRET_KEY`, `DATABASE_URL`, `CATALOG_API_KEY`, credenziali SMTP/provider e simili esistono solo nel container `api`/worker. Solo variabili `NEXT_PUBLIC_*` strettamente pubbliche arrivano al browser.
+6. **Nessun segreto nel frontend.** `DJANGO_SECRET_KEY`, `DATABASE_URL`, `CATALOG_API_KEY`, credenziali SMTP/provider e simili esistono solo nel container `api`. Solo variabili `NEXT_PUBLIC_*` strettamente pubbliche arrivano al browser.
 7. **Immagini e URL remoti controllati.** `next/image` usa `remotePatterns` limitati all'host del proxy immagini dell'app; il proxy applica allowlist di host, blocco IP privati/loopback/link-local, limiti di dimensione, timeout e validazione dei redirect. Nessun fetch diretto di URL arbitrari.
-8. **Un solo deploy logico.** Compose avvia proxy, `web`, `api`, `db` (e worker se attivo) con health check; migrazioni, `collectstatic` e bootstrap sono passi del container `api`, non del frontend. Le due immagini possono essere aggiornate separatamente solo se il contratto API resta compatibile.
+8. **Un solo deploy logico.** Compose avvia `caddy`, `web`, `api` e `db` con health check; migrazioni, `collectstatic` e bootstrap sono passi del container `api`, non del frontend. Le due immagini possono essere aggiornate separatamente solo se il contratto API resta compatibile. Nessun worker dedicato nella v0.1.
 9. **Fallback se M0 mostra attrito eccessivo.** Se gli spike dimostrano che il doppio runtime rende le fondamenta fragili, la decisione si registra in un ADR entro M0 scegliendo una riduzione a un solo runtime (Next full-stack oppure Django + template/HTMX) invece di accumulare eccezioni a questi confini.
 
 ## 14. Provider dei dati
 
-### 14.1 Decisione bloccante e separazione MVP-A / MVP-B
+### 14.1 Ricerca del provider in parallelo e catalogo manuale di fallback
 
 Nella discussione iniziale era stata proposta AniList. La documentazione ufficiale [AniList: Terms of Use](https://docs.anilist.co/guide/terms-of-use), consultata il 18/12/2026, contiene però restrizioni sull'uso della sua API in tracker concorrenti non complementari, sull'archiviazione tramite API e sulla raccolta massiva di dati. **Il progetto non deve assumere che l'uso personale o gratuito renda automaticamente consentita questa integrazione.**
 
 Prima di usare AniList per un tracker indipendente, verificare l'applicabilità delle condizioni e ottenere chiarimenti o autorizzazione quando necessaria. Non aggirare le restrizioni usando scraping, mirror o proxy. Non importare massivamente catalogo, sinossi, immagini o punteggi senza diritti adeguati.
 
-**Regola di progetto:** il gate provider è un'attività di **M0**, con esito registrato in un ADR entro la fine di M0. Fino al superamento del gate il prodotto avanza come **MVP-A** con catalogo manuale; nessun requisito P0 di MVP-A dipende dalla fonte esterna e nessuna UI presenta punteggi esterni mancanti come zero o inventati. Esiti ammessi del gate: (a) fonte approvata con condizioni documentate; (b) fonte non idonea, MVP-B sospeso; (c) sperimentazione limitata con feature flag spento in produzione. In assenza di una fonte autorizzata il gate resta aperto e MVP-B non può essere dichiarato concluso.
+**Regola di progetto:** la ricerca e la valutazione di un provider utilizzabile legittimamente è un'attività di **M0**, svolta **in parallelo** alle fondamenta, non dopo la conclusione del tracker. L'obiettivo è individuare una fonte per tempo e integrarla già nella **v0.1**, che comprende ricerca e schede anime, voti esterni e ranking dalla community esterna tramite provider autorizzato. Il **catalogo manuale è soprattutto un fallback** e un'utilità di aggiunta rapida: permette di procedere su schema, tracker, ranking personale e UI mentre il gate è in corso, e resta disponibile se il provider non risponde o non copre un titolo. Se il gate non è superato entro M2, nessun punteggio esterno viene inventato e il fallback resta usabile, ma l'integrazione con una fonte lecita resta un obiettivo aperto della v0.1 e non viene spostata a una versione separata. Esiti del gate: (a) fonte approvata con condizioni documentate; (b) fonte non idonea, si passa al candidato successivo; (c) sperimentazione limitata con feature flag spento in produzione.
 
 **Matrice dati per fonte (da compilare nel gate):** per ogni campo (titolo, titolo originale, sinonimi, sinossi, copertina, generi/tag, formato, date, episodi, durata, studio, punteggio esterno, conteggio voti, popolarità, ranking) indicare: utilizzabile in produzione sì/no, memorizzabile in DB sì/no/con limiti, TTL massimo, attribuzione richiesta, link alla fonte obbligatorio, note. L'adapter e i modelli devono rispettare la matrice: se un campo non è memorizzabile non entra nel DB; l'adapter restituisce `None` e la UI mostra "Non disponibile".
 
@@ -717,7 +757,7 @@ class AnimeProvider(Protocol):
 - Leggere le policy applicabili prima di determinare dati persistibili, TTL, attribution e immagini.
 - Nessuna sincronizzazione dell'intero catalogo per default; richieste on-demand per ricerca, dettagli e ranking autorizzati.
 - Persistenza delle informazioni proprie dell'utente, degli ID esterni e dei metadati solo nella misura consentita dal provider.
-- Chiamate HTTP solo dal backend Django/worker (httpx); il browser non parla mai con la fonte esterna.
+- Chiamate HTTP solo dal backend Django (processi API o management command con httpx); il browser non parla mai con la fonte esterna.
 - Richieste con timeout, limite di concorrenza, backoff con jitter su errori temporanei e rispetto dei limiti dichiarati, incluso Retry-After quando disponibile.
 - Evitare retry su errori di autenticazione o richieste invalide.
 - Se la policy consente cache: chiavi contenenti provider/query, scadenze configurabili; conservare solo campi ammessi. Se un dato scade, gestirne aggiornamento o rimozione secondo la policy.
@@ -726,23 +766,23 @@ class AnimeProvider(Protocol):
 - Non fondere schede di fonti diverse per solo titolo: usare mapping curati e identificatori stabili; preferire controllo umano nei casi ambigui.
 - Test con adapter fittizio e fixture create per il progetto, non con interi dump non autorizzati.
 
-### 14.5 Gate di accettazione provider (bloccante per MVP-B)
+### 14.5 Gate di accettazione provider (prerequisito per l'attivazione in produzione nella v0.1)
 
-Per essere attivato in produzione, il provider deve superare un gate documentato in un ADR contenente: termini e data di consultazione; base d'uso dichiarata senza pretese di consulenza legale; attribuzione; diritti su immagini e metadati; matrice dati di §14.1; copertura reale di ricerca, ranking e filtri per genere/anno/stato; regole di cache e TTL; quote e limiti; gestione errori e revoca accesso; piano di uscita (export dati utente indipendente dal provider). Esiti ammessi: approvato, approvato con restrizioni, non idoneo. Se non c'è una fonte idonea, lasciare il provider esterno disabilitato con feature flag; non simulare la community reale. Il gate avvia in parallelo M1–M5 di MVP-A e non le blocca.
+Per essere attivato in produzione, il provider deve superare un gate documentato in un ADR contenente: termini e data di consultazione; base d'uso dichiarata senza pretese di consulenza legale; attribuzione; diritti su immagini e metadati; matrice dati di §14.1 (campi utilizzabili, memorizzabili, TTL, link alla fonte); copertura reale di ricerca, ranking e filtri per genere/anno/stato; regole di cache e TTL; quote e limiti; gestione errori e revoca accesso; piano di uscita (export dati utente indipendente dal provider). Esiti ammessi: approvato, approvato con restrizioni, non idoneo. Il gate parte in M0, si conclude possibilmente entro M2 e procede in parallelo a M1–M2: non blocca lo sviluppo di tracker, UI e fallback manuale. Se nessuna fonte è idonea, il provider resta disabilitato con feature flag, non si simula la community reale e l'assenza della componente esterna nella v0.1 va registrata come rischio aperto, non nascosta come funzionalità completata.
 
 ## 15. Modello dati
 
 Schema concettuale PostgreSQL gestito tramite Django ORM e migrazioni Django, con nomi indicativi in inglese. Il modello utente personalizzato (`users`) è definito prima della prima migrazione. PK = chiave primaria; FK = chiave esterna; UQ = univoco; CHECK = vincolo di controllo. I timestamp tecnici usano timestamptz/UTC; date personali prive di orario usano DATE.
 
-### 15.1 Entità principali — MVP
+### 15.1 Entità principali — v0.1
 
 | Tabella | Campi essenziali | Vincoli e note |
 |---|---|---|
-| users | id PK, username, email, display_name, avatar_url, role, status, locale, timezone, created_at, updated_at | Modello utente custom; username normalizzato UQ; email normalizzata UQ se usata per login/recupero; timezone IANA |
-| auth_accounts / sessions | Tabelle gestite da Django auth/django-allauth + django-axes | Sessioni su database revocabili; segreti TOTP, codici di recupero e token protetti/hashati; revoca immediata su sospensione, logout, cambio password/ruolo |
-| privacy_settings | user_id PK/FK, profile_visibility, ratings_visibility, list_visibility, watchlist_visibility, stats_visibility, reviews_visibility, rankings_visibility, contribute_to_community | Default PRIVATE e contributo false |
-| anime | id PK, title_display, title_original?, synopsis?, cover_url?, format?, release_status?, start_date?, end_date?, episode_count?, duration_minutes?, adult_content?, created_at, updated_at | Identità interna; metadati persistiti solo se autorizzati, campi opzionali |
-| anime_titles | id PK, anime_id FK, kind (DISPLAY/ORIGINAL/ENGLISH/ROMANIZED/SYNONYM), locale?, title, normalized_title | UQ(anime_id, kind, normalized_title); indice trigram/GIN su normalized_title; usato per ricerca e tie-break; popolato solo con titoli lecitamente persistibili |
+| users | id PK, username, email, display_name, avatar_url, status, locale, timezone, is_active, is_staff, is_superuser, created_at, updated_at | Modello utente custom; nessuna colonna `role` autorevole: gruppi/permessi nativi Django (§3.2); username normalizzato UQ; email normalizzata UQ se usata per login/recupero; timezone IANA |
+| auth_accounts / sessions | Tabelle gestite da Django auth/`django-allauth` + `django-axes` | Sessioni su database revocabili; logout corrente ≠ logout-all; segreti TOTP, codici di recupero e token protetti/hashati; sospensione, cambio password/permessi revocano tutte le sessioni |
+| privacy_settings | user_id PK/FK, campi di visibilità (profilo, voti, liste, watchlist, statistiche, recensioni, ranking) e contributo aggregato con default PRIVATE/false | In v0.1 tutto è privato e non c'è UI di condivisione; i campi servono da v0.4, non vanno esposti prima |
+| anime | id PK, origin (MANUAL/PROVIDER), title_display, title_original?, synopsis?, cover_url?, format?, release_status?, start_date?, end_date?, episode_count?, duration_minutes?, adult_content?, created_at, updated_at | Identità interna; `origin=MANUAL` per record creati da admin/quick-add; metadati persistiti solo se autorizzati, campi opzionali |
+| anime_titles | id PK, anime_id FK, kind (DISPLAY/ORIGINAL/ENGLISH/ROMANIZED/SYNONYM), locale?, title, normalized_title | UQ(anime_id, kind, normalized_title); indice trigram (`pg_trgm`) su normalized_title per la ricerca; usato anche per il tie-break; popolato solo con titoli lecitamente persistibili |
 | anime_external_refs | id PK, anime_id FK, provider, external_id, source_url?, fetched_at?, expires_at? | UQ(provider, external_id); mapping multiplo ammesso; nessun merge automatico per solo titolo |
 | external_ratings | id PK, anime_external_ref_id FK, raw_score?, raw_scale_min?, raw_scale_max?, normalized_score?, vote_count?, popularity?, fetched_at, expires_at? | UQ(anime_external_ref_id); CHECK scala valida e normalized_score 0..10 quando presente; dati mancanti null, mai 0 |
 | genres | id PK, slug, display_name | UQ(slug); display_name traducibile in UI mantenendo slug stabile |
@@ -751,13 +791,13 @@ Schema concettuale PostgreSQL gestito tramite Django ORM e migrazioni Django, co
 | user_activity | id PK, user_id FK, anime_id FK opzionale, event_type, payload_minimal, created_at | Eventi minimi per statistiche; niente segreti; retention e pulizia documentate |
 | app_settings | id PK, registration_mode, provider_name, feature_flags, updated_at, updated_by FK | Singleton o config tipizzata; modifiche solo via service con audit |
 | audit_logs | id PK, actor_user_id?, action, target_type, target_id?, outcome, request_id?, created_at | Append-only; traccia azioni privilegiate, senza segreti o note personali; retention definita |
-| idempotency_keys | user_id FK, action_key, request_hash, response_status?, response_metadata, expires_at | UQ(user_id, action_key); scadenza e cleanup schedulato; stessa chiave con payload diverso → 409 |
+| idempotency_keys | user_id FK, action_key, request_hash, response_status?, response_metadata, expires_at | UQ(user_id, action_key); scadenza e cleanup via management command/cron; stessa chiave con payload diverso → 409 |
 
-Il campo anime.title_display rappresenta il titolo lecitamente persistibile necessario al tracker, ad esempio inserito dall'admin o disponibile da un provider autorizzato al salvataggio. I titoli alternativi e i sinonimi ricercabili vivono in `anime_titles` (popolati dal catalogo manuale o da provider solo se la matrice dati li consente). Se i termini non permettono di salvare certi campi, recuperarli soltanto quando consentito e non metterli nel DB; il fallback manuale dev'essere indipendente.
+Il campo anime.title_display rappresenta il titolo lecitamente persistibile necessario al tracker, ad esempio inserito dal proprietario o disponibile da un provider autorizzato al salvataggio. I titoli alternativi e i sinonimi ricercabili vivono in `anime_titles` (popolati dal catalogo manuale o da provider solo se la matrice dati li consente). Se i termini non permettono di salvare certi campi, recuperarli soltanto quando consentito e non metterli nel DB; il fallback manuale dev'essere indipendente.
 
-Anime personali aggiunti manualmente: mantenere un catalogo di record manuali creati e curati dall'admin nella prima versione. Gli utenti ordinari, in futuro, possono proporre aggiunte senza modificare direttamente il catalogo comune. Un eventuale catalogo manuale privato richiede un campo owner e controlli dedicati.
+Anime manuali: record con `origin=MANUAL` creati dal proprietario tramite il form rapido nell'interfaccia principale (§6.1) o da Django Admin, usando gli stessi service e l'audit. Gli utenti ordinari non modificano il catalogo comune; un catalogo manuale privato per singolo utente non fa parte della v0.1.
 
-### 15.2 Entità aggiuntive — P1
+### 15.2 Entità aggiuntive — v0.2/v0.3 (P1)
 
 | Tabella | Campi essenziali | Vincoli e note |
 |---|---|---|
@@ -771,9 +811,9 @@ Anime personali aggiunti manualmente: mantenere un catalogo di record manuali cr
 | import_jobs | id, user_id FK, status, mapping_config, counts, errors?, created_at | Preview/commit distinti; retention file temporanei |
 | watch_cycles | id, user_anime_id FK, cycle_number, progress, started_on?, completed_on? | Rewatch opzionale; UQ(user_anime_id, cycle_number); CHECK progress >= 0 e cycle_number >= 1 |
 
-Se si aggiungono watch_cycles, migrare il progresso iniziale nel primo ciclo senza perdere storia, e ridefinire esplicitamente le metriche sugli episodi complessivi. Tutti i campi `score_tenths` e `progress` delle tabelle P1 seguono gli stessi CHECK e la stessa conversione `Decimal` dell'MVP.
+Se si aggiungono watch_cycles, migrare il progresso iniziale nel primo ciclo senza perdere storia, e ridefinire esplicitamente le metriche sugli episodi complessivi. Tutti i campi `score_tenths` e `progress` delle tabelle P1 seguono gli stessi CHECK e la stessa conversione `Decimal` della v0.1.
 
-### 15.3 Entità aggiuntive — P2/P3
+### 15.3 Entità aggiuntive — v0.4/v0.5 e oltre (P2/P3)
 
 | Tabella | Campi essenziali | Vincoli e note |
 |---|---|---|
@@ -816,11 +856,8 @@ erDiagram
 
 **Indici e ricerca**
 
-- `user_anime(user_id, status, updated_at)`, `user_anime(user_id, score_tenths DESC)`, `user_anime(anime_id, score_tenths)` per tracciamento e aggregati autorizzati.
-- `anime_titles` con indice GIN trigram su `normalized_title` (`gin_trgm_ops`) e indice full-text multilingua solo se le query reali lo richiedono; UQ(anime_id, kind, normalized_title).
-- `anime_genres(genre_id, anime_id)`, `anime_external_refs(provider, external_id)` unico, `anime(format, start_date)` se le query lo richiedono.
-- `user_activity(user_id, created_at)`, `idempotency_keys(expires_at)` per cleanup, `audit_logs(created_at)` e `audit_logs(actor_user_id, created_at)`, `friendships(user_low, status)` e `friendships(user_high, status)`.
-- Gli indici di ordinamento devono coprire anche il tie-break (es. `(user_id, score_tenths DESC, normalized_title, anime_id)` dove misurato utile) e vanno verificati con `EXPLAIN` su dati di prova realistici; nessuna ottimizzazione preventiva non misurata.
+- Indici di base in v0.1: chiavi esterne, vincoli unique, `user_anime(user_id, status)` e `user_anime(user_id, anime_id)`; `anime_titles` con indice trigram (`pg_trgm`) su `normalized_title` per la ricerca; `anime_genres(genre_id, anime_id)`; `anime_external_refs(provider, external_id)` unico; `idempotency_keys(expires_at)` per il cleanup; `audit_logs(created_at)`; `user_activity(user_id, created_at)`.
+- **Ottimizzazioni avanzate rimandate:** nessun indice composito di ordinamento/tie-break, partizionamento, materializzazione, ricerca full-text multilingua o tuning con `EXPLAIN` in v0.1. Si introducono solo dopo misurazioni su dati reali e problemi dimostrati (v0.3 o successive); le query di ranking restano comunque corrette grazie a ordinamento e cursore deterministici.
 
 **Normalizzazione titoli e collation**
 
@@ -842,7 +879,7 @@ Una sola funzione backend (condivisa da ricerca, salvataggio e tie-break) applic
 
 **Pulizia, retention e cancellazione**
 
-- Management command schedulati (cron/worker): eliminazione di `idempotency_keys` scadute; rimozione della cache provider scaduta secondo TTL; pulizia/aggregazione di `user_activity` oltre la retention configurabile (default documentato) mantenendo le statistiche derivabili.
+- Management command lanciati da cron dell'host o manualmente (nessun worker dedicato in v0.1): eliminazione di `idempotency_keys` scadute; rimozione della cache provider scaduta secondo TTL; pulizia/aggregazione di `user_activity` oltre la retention configurabile (default documentato) mantenendo le statistiche derivabili.
 - Cancellazione account: transazione unica che revoca le sessioni, rimuove i contributi aggregati, elimina o anonimizza i dati personali correlati (`user_anime`, note, recensioni, collezioni, tag, preferenze) preservando il catalogo condiviso e senza riferimenti orfani; `audit_logs` conserva solo il minimo necessario. Non cancellare l'ultimo Super Admin senza procedura di successione documentata. I backup seguono la retention dichiarata: non promettere cancellazione immediata da snapshot immutabili.
 - Audit append-only: permessi applicativi solo inserimento/lettura, nessuna modifica o cancellazione da admin/ORM; eventuale trigger DB o ruolo DB dedicato a protezione; retention definita.
 - Export e risposte contengono solo dati propri e mai segreti, token o dati altrui.
@@ -854,16 +891,18 @@ API JSON canonica sotto `/api/v1`, implementata con **Django Ninja**, documentat
 | Metodo e percorso | Funzione | Accesso |
 |---|---|---|
 | GET /auth/csrf | Assicura/restituisce il cookie CSRF per il client | Pubblico |
-| POST /auth/login | Login (credenziali e flow MFA secondo libreria scelta), imposta cookie sessione e CSRF; rate limited | Pubblico |
-| POST /auth/logout | Revoca la sessione corrente lato server | Login |
+| POST /auth/login | Login tramite flusso `django-allauth` (credenziali e flow MFA), imposta cookie sessione e CSRF; rate limited | Pubblico |
+| POST /auth/logout | Revoca **solo la sessione corrente** (questo dispositivo); le altre sessioni restano attive | Login |
+| POST /auth/logout-all | Revoca **tutte le sessioni** dell'utente (tutti i dispositivi) | Login |
 | POST /auth/password/reset/request | Avvia recupero con risposta neutra; rate limited | Pubblico |
 | POST /auth/password/reset/confirm | Conferma reset con token monouso e revoca tutte le sessioni | Pubblico |
 | GET /me | Profilo dell'utente corrente | Login |
 | PATCH /me | Aggiorna profilo proprio | Login |
 | GET /me/privacy | Leggi impostazioni proprie | Login |
 | PATCH /me/privacy | Aggiorna privacy e contributo aggregato | Login, P2 |
-| GET /anime/search?q=... | Ricerca paginata | Login |
+| GET /anime/search?q=... | Ricerca paginata (provider autorizzato + catalogo manuale) | Login |
 | GET /anime/:id | Scheda normalizzata e dati visibili | Login |
+| POST /anime | Crea un record manuale di catalogo dal form rapido o admin; stessi service, validazione e audit | Super Admin o permesso Django `catalog.add_anime` |
 | GET /library | Lista propria, filtri e paginazione | Login |
 | PUT /library/:animeId | Crea/aggiorna record personale | Login, owner derivato dalla sessione |
 | PATCH /library/:animeId | Aggiorna stato, voto, note, progresso | Login, owner |
@@ -871,7 +910,7 @@ API JSON canonica sotto `/api/v1`, implementata con **Django Ninja**, documentat
 | DELETE /library/:animeId | Rimuovi dalla lista | Login, owner |
 | GET /rankings?source=... | Ranking autorizzato, filtri | Login |
 | GET /stats/me | Statistiche proprie | Login |
-| GET /me/export | Export JSON completo dei propri dati (CSV in P1) | Login, owner |
+| GET /me/export | Export JSON completo dei propri dati (CSV in v0.3) | Login, owner |
 | POST /imports/preview | Anteprima import file | Login, P1 |
 | POST /imports/:id/commit | Applica import confermato | Login, owner, P1 |
 | GET/POST /collections | Liste dinamiche/manuali | Login, P1 |
@@ -885,12 +924,12 @@ API JSON canonica sotto `/api/v1`, implementata con **Django Ninja**, documentat
 | POST /invites/redeem | Consuma invito | Modalità inviti, P2 |
 | GET /admin/users | Elenco utenti amministrabile | Admin/Super Admin |
 | PATCH /admin/users/:id/status | Sospendi/riattiva, con controlli gerarchia | Admin/Super Admin |
-| PATCH /admin/users/:id/role | Modifica ruolo | Super Admin |
+| PATCH /admin/users/:id/permissions | Gestisce gruppi/permessi e flag `is_staff`/`is_superuser` tramite auth nativa Django | Super Admin |
 | GET/PATCH /admin/settings | Configurazione di sistema | Super Admin |
 | GET /admin/audit | Consultazione audit | Super Admin; admin solo se filtrato |
-| POST /admin/invites | Crea invito | Ruolo abilitato, P2 |
+| POST /admin/invites | Crea invito | Permesso abilitato, v0.4 |
 
-Se si adotta `django-allauth` headless, i percorsi di login, reset e MFA possono essere quelli esposti dalla libreria, montati sotto `/api/v1/auth/` e documentati nello stesso schema OpenAPI: il contratto resta unico. Gli endpoint `/api/v1/admin/*` sono **P1** e servono solo se in futuro si creerà una UI admin dedicata; in P0 l'amministrazione passa da Django Admin (§12.1).
+I percorsi di login, logout, logout-all, reset e MFA sono quelli esposti da `django-allauth` (o service che lo incapsulano), montati sotto `/api/v1/auth/` e documentati nello stesso schema OpenAPI: il contratto resta unico. Gli endpoint `/api/v1/admin/*` sono rimandati a dopo la v0.1 e servono solo se in futuro si creerà una UI admin dedicata; nella v0.1 l'amministrazione passa da Django Admin (§12.1).
 
 ### 16.1 Esempio ranking
 
@@ -924,7 +963,7 @@ Risposta illustrativa:
 }
 ```
 
-Definire enumerazioni, filtri ammissibili, casi di incompatibilità (es. source=manual senza collectionId), limite massimo pagina (default 20, massimo 50) e **cursore keyset opaco** (base64url di `{sort, key, id, filtersHash}`) validato dal server contro ordinamento e filtri correnti: cursore manomesso o incompatibile → 400 `INVALID_CURSOR`, niente offset profondi. Il cursore include sempre la chiave di ordinamento, il tie-break e l'ID per un ordine stabile tra pagine. Se la fonte non supporta ricerche globali con quei filtri, dichiarare ambito e limitazioni; non usare un sottoinsieme per eguagliare l'intero ranking.
+Definire enumerazioni, filtri ammissibili, casi di incompatibilità (es. source=manual senza collectionId), limite massimo pagina (default 20, massimo 50) e **cursore keyset opaco e firmato**. Un base64url da solo non impedisce la manomissione: il payload `{sort, key, id, filtersHash}` viene serializzato con schema tipizzato, firmato lato server con HMAC (es. `django.core.signing` con salt dedicato e segreto server; nessuna chiave nel client) e codificato in base64url. A ogni richiesta il server verifica firma, schema, coerenza con ordinamento e filtri correnti prima di usare qualunque valore; cursore con firma non valida, payload malformato o filtri/sort incompatibili → 400 `INVALID_CURSOR`. I valori decodificati sono comunque passati solo come parametri tipizzati nella query, mai interpolati. Il cursore include chiave di ordinamento, tie-break e ID per un ordine stabile tra pagine; niente offset profondi. Se la fonte non supporta ricerche globali con quei filtri, dichiarare ambito e limitazioni; non usare un sottoinsieme per eguagliare l'intero ranking.
 
 ### 16.2 Esempio tracking
 
@@ -943,15 +982,16 @@ Il backend:
 - Verifica sessione, CSRF, esistenza dell'anime e regole di progresso.
 - Converte lo score con `Decimal` nel formato interno in decimi, rifiutando precisione o scala non valide.
 - Verifica la versione, aggiorna atomicamente e restituisce il record normalizzato; in caso di versione obsoleta risponde 409 `VERSION_CONFLICT` con `currentVersion`.
-- Rifiuta campi non consentiti (schema Pydantic con campi extra vietati), ad esempio role o userId.
+- Rifiuta campi non consentiti (schema Pydantic con campi extra vietati), ad esempio `is_superuser`, `is_staff`, `userId` o `role`.
 
 Errori: 400 input invalido, 401 non autenticato, 403 non autorizzato o CSRF mancante, 404 per risorsa privata da non rivelare, 409 conflitto/versione obsoleta, 429 limiti, 502/503 provider indisponibile. Restituire codice stabile, messaggio utile e requestId, senza stack trace e dati interni.
 
 ### 16.3 Contratto comune, errori e concorrenza
 
 - **Formato:** JSON UTF-8; date ISO 8601 (`YYYY-MM-DD` per campi DATE, RFC 3339 UTC per timestamp); ID stringa opachi; `null` distinto da 0 e da "non valutato"; campi sconosciuti rifiutati negli input (schema Pydantic `extra="forbid"`); limiti su dimensione corpo, query e paginazione.
-- **Sessione e CSRF:** tutte le richieste mutanti richiedono cookie di sessione valido, `X-CSRFToken` uguale al cookie CSRF e `Origin`/`Referer` coerenti; in mancanza → 403 `CSRF_FAILED` senza effetti collaterali. Le risposte personali non sono cacheabili (`Cache-Control: private, no-store`). CORS disabilitato in produzione. Upload/import (P1): `multipart/form-data` con limite di dimensione, tipo atteso e nome file sanificato.
-- **Errori:** envelope unico con codice stabile, messaggio leggibile, `requestId` e eventuali dettagli non sensibili; nessuno stack trace, query SQL, nome tabella o dettaglio di risorsa privata. Codici: `VALIDATION_ERROR` 400, `UNAUTHENTICATED` 401, `CSRF_FAILED` / `FORBIDDEN` 403, `NOT_FOUND` 404 (anche per risorse private altrui), `CONFLICT` / `VERSION_CONFLICT` 409, `RATE_LIMITED` 429 con `Retry-After`, `PROVIDER_UNAVAILABLE` 502/503, `INTERNAL_ERROR` 500. Esempio:
+- **Sessione e CSRF:** tutte le richieste mutanti richiedono cookie di sessione valido, `X-CSRFToken` uguale al cookie CSRF e `Origin`/`Referer` coerenti; in mancanza → 403 `CSRF_FAILED` senza effetti collaterali. Le risposte personali non sono cacheabili (`Cache-Control: private, no-store`). CORS disabilitato in produzione. Upload/import (v0.3): `multipart/form-data` con limite di dimensione, tipo atteso e nome file sanificato.
+- **Paginazione:** cursore keyset firmato e validato come in §16.1; payload solo dopo verifica della firma; `INVALID_CURSOR` per firma, schema o filtri non coerenti; nessun dato del client usato come SQL o come chiave di cache condivisa.
+- **Errori:** envelope unico con codice stabile, messaggio leggibile, `requestId` e eventuali dettagli non sensibili; nessuno stack trace, query SQL, nome tabella o dettaglio di risorsa privata. Codici: `VALIDATION_ERROR` 400, `INVALID_CURSOR` 400, `UNAUTHENTICATED` 401, `CSRF_FAILED` / `FORBIDDEN` 403, `NOT_FOUND` 404 (anche per risorse private altrui), `CONFLICT` / `VERSION_CONFLICT` 409, `RATE_LIMITED` 429 con `Retry-After`, `PROVIDER_UNAVAILABLE` 502/503, `INTERNAL_ERROR` 500. Esempio:
 
 ```json
 {
@@ -966,34 +1006,35 @@ Errori: 400 input invalido, 401 non autenticato, 403 non autorizzato o CSRF manc
 
 - **Concorrenza e idempotenza:** `version` obbligatoria su PATCH/PUT delle risorse versionate; 409 con `currentVersion` in caso di versione obsoleta; `POST /library/:animeId/progress` richiede `Idempotency-Key` (UUID generato dal client per azione) e restituisce la stessa risposta al retry; stessa chiave con payload diverso → 409 `IDEMPOTENCY_KEY_REUSED`. Retention delle chiavi configurabile, minimo 24 ore.
 - **OpenAPI e client:** schema generato da Django Ninja in CI e committato in `backend/openapi.yaml`; client TS generato in `frontend/src/lib/api/generated`; il drift check fallisce se schema o client non sono aggiornati. `GET /api/v1/health/live` e `/health/ready` con risposte minime; health del frontend su `/healthz` gestito da Next separatamente.
-- **Admin API:** `/api/v1/admin/*` sono P1 e non necessari in P0; se introdotti seguono lo stesso envelope, autorizzazione per ruolo e audit. In P0 l'amministrazione usa Django Admin.
+- **Admin API:** `/api/v1/admin/*` sono rimandati a dopo la v0.1 e non necessari nel primo rilascio; se introdotti seguono lo stesso envelope, autorizzazione tramite permessi Django e audit. Nella v0.1 l'amministrazione usa Django Admin.
 
 ## 17. Sicurezza, affidabilità e privacy tecnica
 
 ### 17.1 Checklist di sicurezza
 
-- [ ] Autenticazione e sessioni gestite esclusivamente da Django (`django-allauth` headless oppure endpoint Ninja su auth nativa; decisione in ADR M0), con test end-to-end dal frontend Next.
+- [ ] Autenticazione e sessioni gestite esclusivamente da **Django + `django-allauth`** (stack definitivo; modalità headless/API verificata in M0), con test end-to-end dal frontend Next.
 - [ ] Password locali con hashing Django (Argon2 preferito, libreria mantenuta), policy ragionevole, nessuna password in chiaro, nessuna crittografia artigianale; eventuale OIDC opzionale via allauth.
 - [ ] Cookie di sessione DB `Secure`, `HttpOnly`, `SameSite=Lax`, prefisso `__Host-` in produzione; cookie CSRF non HttpOnly; scadenza e rotazione configurate; nessun token in localStorage/sessionStorage.
 - [ ] CSRF nativo Django attivo su tutte le mutazioni (`X-CSRFToken`), `CSRF_TRUSTED_ORIGINS` limitato a `APP_BASE_URL`, nessun CORS aperto; test T26.
 - [ ] Reset password, inviti e verifica email con token monouso hashati, scadenza, rate limiting (`django-axes` + throttle Ninja con contatori su PostgreSQL) e risposte neutre anti-enumerazione.
-- [ ] MFA TOTP obbligatoria per il Super Admin in produzione (allauth MFA/django-otp), codici di recupero hashati; consigliata per Admin; rivalutare i requisiti in caso di apertura pubblica.
-- [ ] Autorizzazione default deny in Django, role check e object-level access control; nessun controllo di ruolo fatto solo in Next è considerato sufficiente.
-- [ ] Sessioni revocate immediatamente su logout, sospensione, disattivazione, reset password e cambio ruolo; il vecchio cookie riceve 401; test T27 e verifica che la riattivazione non riattivi le sessioni precedenti.
-- [ ] Ultimo Super Admin attivo protetto anche su richieste concorrenti (lock transazionale); Admin non può toccare Super Admin né modificare ruoli; tentativi di escalation registrati in audit.
-- [ ] Schema Pydantic/Django Ninja con campi extra vietati; ORM Django parametrizzato (eventuali raw SQL solo con parametri); limiti su payload, file, query e paginazione; `manage.py check --deploy` pulito in produzione.
-- [ ] Django Admin: modelli personali non registrati o redatti, permessi per gruppo, audit append-only, accesso admin con MFA; nessun segreto in chiaro; test che Admin e Super Admin non leggano voti/note privati dal pannello ordinario.
+- [ ] MFA TOTP obbligatoria in produzione per il Super Admin e per **qualsiasi utente che acceda a Django Admin** (allauth MFA/django-otp), codici di recupero hashati; consigliata per gli altri Admin; rivalutare i requisiti in caso di apertura pubblica.
+- [ ] **Django Admin protetto esplicitamente dalla MFA:** login nativo `/admin/login/` disabilitato o rediretto al flusso `allauth`; `AdminSite.has_permission`/middleware richiede sessione `allauth` + MFA verificata; tentativo di accesso diretto a `/admin/` o al form nativo senza MFA respinto e testato (T30). Il login admin non deve mai aggirare `django-allauth`.
+- [ ] Autorizzazione default deny in Django tramite gruppi e permessi nativi (`has_perm`, permission class Ninja) più object-level access control nelle query/service; nessuna duplicazione di ruoli/permessi o controllo fatto solo in Next.
+- [ ] **Logout e revoca:** `logout` chiude solo la sessione corrente; `logout-all` chiude tutte le sessioni; sospensione, disattivazione, reset/cambio password e cambio permessi revocano tutte le sessioni lato server; il vecchio cookie riceve 401; test T27 e T29; la riattivazione non riattiva sessioni precedenti.
+- [ ] Ultimo Super Admin attivo protetto anche su richieste concorrenti (lock transazionale); Admin non può toccare Super Admin, `is_superuser`/`is_staff` altrui o gruppi; tentativi di escalation registrati in audit.
+- [ ] Schema Pydantic/Django Ninja con campi extra vietati; ORM Django parametrizzato (eventuali raw SQL solo con parametri); limiti su payload, file, query e paginazione; cursore firmato e validato; `manage.py check --deploy` pulito in produzione.
+- [ ] Django Admin: modelli personali non registrati o redatti, permessi per gruppo, audit append-only, accesso admin con MFA e login nativo disabilitato/rediretto; nessun segreto in chiaro; test che Admin e Super Admin non leggano voti/note privati dal pannello ordinario.
 - [ ] XSS: rendering sicuro del testo utente (nessun HTML non fidato), test dedicati; CSP con nonce in Next; header di sicurezza coerenti (HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) applicati da proxy, Django e Next.
 - [ ] SSRF e immagini: proxy/allowlist per copertine esterne, blocco IP privati/loopback/link-local, controllo redirect, `Content-Type`, dimensione e timeout; `next/image` con `remotePatterns` limitati al proxy dell'app; nessun fetch server-side di URL arbitrari forniti dall'utente.
-- [ ] Segreti solo lato server (container `api`/worker): `DJANGO_SECRET_KEY`, `DATABASE_URL`, `CATALOG_API_KEY`, credenziali SMTP/provider; nessuna variabile sensibile in `NEXT_PUBLIC_*`; ambienti distinti; log strutturati con redazione di cookie, token, password e header sensibili.
+- [ ] Segreti solo lato server (container `api`/backend Django): `DJANGO_SECRET_KEY`, `DATABASE_URL`, `CATALOG_API_KEY`, credenziali SMTP/provider; nessuna variabile sensibile in `NEXT_PUBLIC_*`; ambienti distinti; log strutturati con redazione di cookie, token, password e header sensibili.
 - [ ] Dipendenze e immagini: lockfile Python e Node, `pip-audit`/`npm audit`, scan immagine (Trivy o equivalente), aggiornamenti periodici; nessuna vulnerabilità critica nota non gestita prima del deploy.
 - [ ] Backup: cifratura con chiave separata, copia off-site, prova di restore periodica registrata; restore mai da endpoint web.
-- [ ] Avvio: nessuna credenziale predefinita, bootstrap solo da CLI, registrazione privata di default, inviti validati server-side e consumati atomicamente quando P2.
+- [ ] Avvio: nessuna credenziale predefinita, bootstrap solo da CLI, registrazione privata di default; inviti validati server-side e consumati atomicamente quando introdotti (v0.4).
 
 ### 17.2 Principi privacy tecnica
 
 - Le risorse appartengono all'account, non al browser o a un ID fornito dal client.
-- Evitare telemetria di terze parti nell'MVP; logging minimo per salute e sicurezza.
+- Evitare telemetria di terze parti nella v0.1; logging minimo per salute e sicurezza.
 - Esportazione self-service e procedura di cancellazione account; rimuovere i dati anche dagli aggregati e dai contenuti condivisi dove applicabile.
 - Dati personali assenti dalle risposte delle pagine pubbliche e dai dati serializzati non necessari al client. I test di isolamento controllano anche HTML renderizzato e payload RSC/JSON delle pagine Next, non solo gli endpoint API.
 - Nessun dato personale (liste, voti, note, statistiche) inviato ai provider esterni: le chiamate provider partono solo dal backend Django per metadati e ranking, mai per conto dell'utente.
@@ -1005,9 +1046,9 @@ Errori: 400 input invalido, 401 non autenticato, 403 non autorizzato o CSRF manc
 - Funzioni locali (liste, voti, ranking del proprio catalogo): obiettivo risposta API Django p95 < 500 ms in condizioni normali, senza dipendenze esterne. Il rendering di pagina Next è misurato separatamente (tempo percepito), aggregando le letture nei Server Components ed evitando waterfall di fetch.
 - Ricerca: mostrare feedback di caricamento subito; obiettivo < 2 s se il provider risponde normalmente; con catalogo manuale locale la ricerca resta rapida e indicizzata.
 - UI utilizzabile a 360 px di larghezza senza overflow importante.
-- Concorrenza iniziale: circa 1–20 utenti attivi con worker Gunicorn/Uvicorn e Next configurati di conseguenza, da verificare su hardware reale; il doppio runtime va misurato, non assunto gratuito.
+- Concorrenza iniziale: circa 1–20 utenti attivi con processi Gunicorn/Uvicorn e Next configurati di conseguenza, da verificare su hardware reale; il doppio runtime va misurato, non assunto gratuito.
 - In caso di timeout esterno, restano utilizzabili almeno tracker e dati personali già presenti; l'API risponde con `PROVIDER_UNAVAILABLE` o campi obsoleti dichiarati, senza bloccare le funzioni locali.
-- Nessun requisito di alta disponibilità/failover automatico per MVP privato.
+- Nessun requisito di alta disponibilità/failover automatico per la v0.1 privata.
 - Stato health separato: `/api/v1/health/live` e `/health/ready` su Django (risposte minime), `/healthz` su Next; metriche essenziali e log strutturati con rotazione e requestId correlabile tra proxy, Next e Django.
 - Le soglie sono obiettivi proposti, non prestazioni misurate.
 
@@ -1020,28 +1061,29 @@ Self-hosting via Docker Compose su VPS, mini-PC o NAS compatibile; alternativa c
 ```text
 Browser
   -> HTTPS / VPN
-     -> Reverse proxy (Caddy, Nginx o equivalente) - unico servizio esposto
+     -> Caddy - reverse proxy HTTPS, unico servizio esposto
         -> "/" e pagine UI             -> web: Next.js
-        -> /api/v1, /admin/, /static/  -> api: Django (Gunicorn/Uvicorn)
+        -> /api/v1, /admin/, /static/  -> api: Django (processi Gunicorn/Uvicorn)
              -> PostgreSQL (rete interna)
              -> provider esterno autorizzato, solo se configurato
         web: Next.js -> API Django via rete interna (INTERNAL_API_URL), cookie utente inoltrato
 ```
 
-Container proposti:
+Container della v0.1:
 
-- `proxy`: TLS, routing per percorso, header di sicurezza, unico esposto pubblicamente.
+- `caddy`: TLS automatico, routing per percorso, header di sicurezza, unico esposto pubblicamente.
 - `web`: Next.js (build standalone, utente non root).
-- `api`: Django con worker Gunicorn/Uvicorn; esegue `migrate`, `collectstatic` e comandi una tantum (bootstrap, cleanup) come processi separati.
+- `api`: Django con processi Gunicorn/Uvicorn; esegue `migrate`, `collectstatic` e comandi una tantum (bootstrap, cleanup) come processi separati.
 - `db`: PostgreSQL su rete interna, senza porta pubblicata; volume persistente.
-- `worker`/scheduler e job di backup: opzionali, aggiunti quando cleanup, aggiornamenti provider o dump richiedono esecuzione schedulata.
 
-Container `api`, `web` e `db` comunicano solo sulla rete interna; il database non pubblica porte su Internet. Segreti forniti tramite file env non committato o secret store dell'host, mai nell'immagine; backup e chiavi di cifratura fuori dai container. I file statici dell'admin Django sono serviti da Whitenoise o dal proxy da volume; nessun dato persistente nel filesystem effimero dei container. `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` e cookie `__Host-` sono coerenti con `APP_BASE_URL`; health check di `api` e `web` condizionano l'avvio del proxy.
+**Nessun worker o scheduler dedicato nella v0.1:** il cleanup (chiavi idempotenti, cache scaduta, retention minima) e il dump di backup usano management command/script lanciati da cron dell'host o manualmente. Un container worker/queue verrà aggiunto solo se in futuro nasceranno job frequenti che lo giustificano.
+
+Container `api`, `web` e `db` comunicano solo sulla rete interna; il database non pubblica porte su Internet. Segreti forniti tramite file env non committato o secret store dell'host, mai nell'immagine; backup e chiavi di cifratura fuori dai container. I file statici dell'admin Django sono serviti da Whitenoise o da Caddy da volume; nessun dato persistente nel filesystem effimero dei container. `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` e cookie `__Host-` sono coerenti con `APP_BASE_URL`; health check di `api` e `web` condizionano l'avvio di Caddy.
 
 ### 18.2 Variabili d'ambiente (nomi interni indicativi)
 
 ```dotenv
-# Container api / worker (Django) - mai esposte al browser
+# Container api (Django) - mai esposte al browser
 DJANGO_SETTINGS_MODULE=config.settings.prod
 DJANGO_SECRET_KEY=
 DJANGO_ALLOWED_HOSTS=
@@ -1062,12 +1104,12 @@ Adattare i nomi alle versioni effettive di Django, Django Ninja e Next.js. Distr
 ### 18.3 Pipeline rilascio
 
 1. Installazione dipendenze da lockfile (`uv sync --frozen`, `pnpm install --frozen-lockfile` o equivalenti) e build delle immagini `api` e `web`.
-2. Controlli: Ruff/format, `manage.py check --deploy`, `makemigrations --check --dry-run`, pytest (unit, integration, concurrency) su PostgreSQL reale (Testcontainers o servizio CI), generazione OpenAPI + drift check del client TypeScript, eslint + `tsc --noEmit`, Vitest per utilità UI se presenti, Playwright E2E e axe selettivi, `pip-audit`/`npm audit`, scan immagini (Trivy o equivalente).
+2. Controlli: Ruff/format, `manage.py check --deploy`, `makemigrations --check --dry-run`, pytest (unit, integration, concurrency) su PostgreSQL reale (Testcontainers o servizio CI), generazione OpenAPI + drift check del client TypeScript, eslint + `tsc --noEmit`, Playwright E2E e axe selettivi, `pip-audit`/`npm audit`, scan immagini (Trivy o equivalente).
 3. Build Next standalone e `collectstatic`; smoke test su staging/database di test.
 4. Backup prima di migrazioni importanti.
 5. Migrazioni applicate da un unico processo una tantum (`api`: `manage.py migrate --noinput`), fail-fast. Per modifiche incompatibili usare strategia expand/contract (espansione, backfill, rilascio N+1 di pulizia) invece di cambio distruttivo in un solo deployment.
-6. Avvio delle nuove immagini; attesa health check di `api` e `web`; avvio proxy.
-7. Smoke test: login con CSRF e cookie, revoca sessione dopo logout/sospensione, lista, modifica voto, ranking, export, accesso Django Admin.
+6. Avvio delle nuove immagini; attesa health check di `api` e `web`; avvio di Caddy.
+7. Smoke test: login con CSRF e cookie, logout sessione corrente e logout-all, revoca dopo sospensione, lista, modifica voto, ranking, export, accesso Django Admin previa MFA (e accesso diretto a `/admin/login/` respinto).
 8. Rollback delle immagini solo se lo schema è compatibile; per migrazioni incompatibili usare procedura di recovery collaudata (ripristino backup verificato) o il rilascio correttivo previsto da expand/contract.
 
 ### 18.4 Backup proposti
@@ -1085,9 +1127,9 @@ Dimensionamento iniziale orientativo: 2 vCPU e 4 GB RAM come punto di partenza p
 
 ## 19. Importazione ed esportazione
 
-### 19.1 Export JSON (P0) e CSV (P1)
+### 19.1 Export JSON (v0.1) e CSV (v0.3)
 
-**P0:** export JSON versionato come formato completo, generato e scaricato dal backend Django (`GET /api/v1/me/export`) dietro sessione autenticata. Includere ID interni ed eventuali riferimenti esterni consentiti, dati propri di tracking, voto, stato, date, progressi, preferiti, note, tag e ranking quando disponibili. Non includere credenziali, token, dati altrui o catalogo esterno non esportabile. L'export è un'istantanea coerente dei dati dell'utente e non un backup del server.
+**v0.1:** export JSON versionato come formato completo, generato e scaricato dal backend Django (`GET /api/v1/me/export`) dietro sessione autenticata. Includere ID interni ed eventuali riferimenti esterni consentiti, dati propri di tracking, voto, stato, date, progressi, preferiti, note, tag e ranking quando disponibili. Non includere credenziali, token, dati altrui o catalogo esterno non esportabile. L'export è un'istantanea coerente dei dati dell'utente e non un backup del server.
 
 Esempio JSON proprio:
 
@@ -1111,9 +1153,9 @@ Esempio JSON proprio:
 }
 ```
 
-**P1:** export CSV in UTF-8 come formato leggibile, con quoting corretto e neutralizzazione di formule spreadsheet in campi testuali non fidati. L'export, in entrambi i formati, non sostituisce il backup server, ma garantisce portabilità.
+**v0.3 (rimandato):** export CSV in UTF-8 come formato leggibile, con quoting corretto e neutralizzazione di formule spreadsheet in campi testuali non fidati. L'export, in entrambi i formati, non sostituisce il backup server, ma garantisce portabilità.
 
-### 19.2 Import (P1)
+### 19.2 Import (v0.3)
 
 Supportare il proprio JSON e CSV; valutare poi XML o altri formati di esportazione ufficiale di liste personali degli utenti. Nessuna raccolta automatica di liste private esterne senza autorizzazione. L'import richiede:
 
@@ -1130,73 +1172,79 @@ Testare reimport dello stesso file senza duplicare record. Non perdere note o vo
 
 ## 20. Roadmap e backlog
 
-La sequenza è proposta, non una stima garantita. Per uno sviluppatore individuale, durata indicativa in giornate di lavoro effettivo, escluse attese autorizzazioni provider e iterazioni di design. Le stime hanno incertezza ampia: buffer consigliato **50–100%**, da ricalibrare dopo M1 con dati reali. Priorità assoluta: ottenere presto lo **walking skeleton** (flusso Esplora → Watchlist → Visione → Completato → Voto → Ranking Romance con catalogo manuale, attraverso UI Next e API Django) prima di completare admin e rifiniture.
+La sequenza è proposta, non una stima garantita. Per uno sviluppatore individuale, durata indicativa in giornate di lavoro effettivo, escluse attese autorizzazioni provider e iterazioni di design. Le stime hanno incertezza ampia: buffer consigliato **50–100%**, da ricalibrare dopo M1 con dati reali. Priorità assoluta: ottenere presto lo **walking skeleton** (Esplora con provider o fallback manuale → Watchlist → Visione → Completato → Voto → Ranking, attraverso UI Next e API Django) e integrare il provider autorizzato entro la v0.1. La ricerca del provider parte in **M0 in parallelo** alle fondamenta e non aspetta la fine del tracker.
 
-| Milestone | Indicazione | Deliverable |
+| Milestone / versione | Indicazione | Deliverable |
 |---|---:|---|
-| M0 — Fondamenta, decisioni e spike | 3–5 gg | ADR (architettura, auth/sessioni/CSRF, rate limiting, provider gate avviato), repo scaffold Django + Next + Caddy + PostgreSQL, schema MVP-A iniziale, wireframe desktop/mobile, due spike timeboxati: login con sessione/CSRF/revoca end-to-end; query ranking con cursore, tie-break e test `EXPLAIN` |
-| M1 — Accesso e dati | 4–6 gg | Progetto Django, utente custom, migrazioni, `bootstrap_admin`, sessioni DB/CSRF/MFA, autorizzazioni, test di isolamento; prima pagina login Next collegata all'API |
-| M2 — Catalogo | 3–6 gg | Adapter manuale + `FakeProvider`, ricerca su `anime_titles`/pg_trgm, dettaglio, catalogo manuale in Django Admin; fonte esterna solo in MVP-B dopo il gate |
-| M3 — Tracker | 4–7 gg | Watchlist, stati, progresso atomico idempotente, voti, note, preferiti; schermate Next collegate tramite client generato |
-| M4 — Ranking, dashboard e statistiche | 4–7 gg | Ranking personale con filtri AND/OR, spareggi, cursore; dashboard e statistiche base (timezone utente); ranking esterno solo in MVP-B |
-| M5 — Admin, export e rilascio | 4–8 gg | Django Admin personalizzato (utenti, ruoli, catalogo, audit, salute), export JSON, Compose proxy+web+api+db, backup cifrato e restore provato, QA/E2E + axe, deploy privato |
-| **MVP-A** | **22–39 gg indicativi; con buffer 50–100% ~33–78 gg** | P0 utilizzabile in privato con catalogo manuale e ranking personale, indipendente da fonti esterne |
-| MVP-B — Esterno | Da stimare dopo il gate provider e MVP-A | Voto e ranking community esterna, voto esterno, ambito dichiarato, feature flag |
-| M6 — Power user | Da stimare | Tag, criteri, ranking manuali, import, statistiche avanzate, export CSV |
-| M7 — Closed beta amici | Da stimare | Inviti, amicizie, privacy e aggregati |
-| M8 — Community estesa | Da stimare | Moderazione, condivisione, suggerimenti, eventuale pubblico |
+| M0 — Fondamenta, decisioni, provider e spike | 3–5 gg | ADR (architettura, auth/sessioni/CSRF con MFA anche admin, rate limiting); **gate provider avviato**: candidati, matrice dati, termini e data di decisione; scaffold monorepo Django + Next + Caddy + PostgreSQL; schema v0.1 iniziale; wireframe desktop/mobile; due spike timeboxati: (a) login con sessione/CSRF/MFA/revoca end-to-end; (b) ranking con cursore firmato, tie-break e paginazione |
+| M1 — Accesso e dati | 4–6 gg | Progetto Django, utente custom, migrazioni, `bootstrap_admin`, sessioni DB, CSRF, MFA anche su Django Admin, gruppi/permessi nativi, test di isolamento; prima pagina login Next collegata all'API |
+| M2 — Catalogo, provider e ricerca | 5–8 gg | Adapter del provider autorizzato + `FakeProvider` + catalogo manuale di fallback; ricerca su `anime_titles`/pg_trgm; scheda anime; form rapido per il proprietario dall'UI principale; catalogo in Django Admin. Se il gate non è ancora chiuso, il fallback manuale sblocca M3–M4 ma l'integrazione provider resta obiettivo della v0.1 |
+| M3 — Tracker | 4–7 gg | Watchlist, stati, progresso atomico idempotente, voti personali, note, preferiti; schermate Next collegate tramite client generato |
+| M4 — Ranking, dashboard e statistiche di base | 4–7 gg | Ranking generale e per genere, personale ed esterno (se provider attivo), filtri combinabili AND/OR, spareggi e cursore; dashboard e statistiche di base (timezone utente) |
+| M5 — Admin, export e rilascio v0.1 | 4–8 gg | Django Admin personalizzato (utenti/permessi nativi, catalogo, audit, salute), export JSON, Compose Caddy+web+api+db, backup cifrato e restore provato, QA/E2E + axe, deploy privato, test T01–T32 |
+| **v0.1 — Tracker personale** | **24–41 gg indicativi; con buffer 50–100% ~36–82 gg** | MVP utilizzabile in privato: tracking, voti personali ed esterni (fonte autorizzata), ranking generale e per genere, filtri, preferiti/note, dashboard, export JSON, backup |
+| v0.2 — Valutazioni avanzate e tag | Da stimare | Valutazioni secondarie, tag personali, filtri per tag/spoiler |
+| v0.3 — Ranking manuali e statistiche avanzate | Da stimare | Ranking manuali, filtri salvati, statistiche avanzate, import, export CSV; ottimizzazioni query solo se misurate |
+| v0.4 — Inviti, amicizie e privacy | Da stimare | Inviti, profili, amicizie, blocchi, privacy per amici |
+| v0.5 — Community e confronto con gli amici | Da stimare | Ranking community e degli amici, aggregati con consenso e soglie; eventuale bayesiano solo se necessario; moderazione |
+| v1.0 — Piattaforma completa e stabile | Da stimare | Consolidamento e stabilizzazione; eventuale apertura pubblica solo dopo requisiti dedicati |
 
-### 20.1 Backlog P0 (MVP-A, primo rilascio)
+### 20.1 Backlog v0.1 (primo rilascio)
 
 | ID | As a user / admin | Esito verificabile |
 |---|---|---|
-| CORE-01 | Come sviluppatore voglio un avvio ripetibile | Compose proxy+web+api+db, `.env.example`, migrazioni Django, schema OpenAPI + client TS generato, README |
+| CORE-01 | Come sviluppatore voglio un avvio ripetibile | Compose Caddy+web+api+db, `.env.example`, migrazioni Django, schema OpenAPI + client TS generato, README |
 | AUTH-01 | Come proprietario voglio creare il mio account | `bootstrap_admin` produce un Super Admin senza credenziali predefinite |
-| AUTH-02 | Voglio accedere in sicurezza | Login/logout Django con sessione DB e CSRF, route protette, pagine Next collegate |
+| AUTH-02 | Voglio accedere in sicurezza | Login/logout `django-allauth` con sessione DB e CSRF, route protette, pagine Next collegate |
 | AUTH-03 | Voglio predisporre più utenti | Ogni query delle liste filtra per owner; test con due account e payload SSR/RSC |
-| AUTH-04 | Voglio sessioni revocabili e mutazioni protette | Sospensione/logout → 401 alla richiesta successiva; mutazione senza CSRF → 403; MFA TOTP Super Admin attiva in produzione |
-| CAT-01 | Voglio cercare gli anime | Risultati paginati e indicizzati dal catalogo manuale locale |
+| AUTH-04 | Voglio sessioni revocabili, MFA e mutazioni protette | Sospensione/reset/cambio permessi → 401 alla richiesta successiva; mutazione senza CSRF → 403; MFA TOTP attiva per Super Admin e accesso a Django Admin, con login nativo admin non aggirabile |
+| AUTH-05 | Voglio distinguere logout corrente e globale | `logout` chiude solo la sessione corrente; `logout-all` revoca tutte le sessioni; azioni distinte in Impostazioni con conferma |
+| CAT-01 | Voglio cercare gli anime | Risultati paginati da provider autorizzato e/o catalogo manuale; fallback chiaro se il provider non risponde |
 | CAT-02 | Voglio aprire una scheda | Informazioni disponibili e azioni personali funzionanti |
+| CAT-03 | Voglio vedere il voto esterno | Fonte, scala e timestamp corretti da provider autorizzato; "Non disponibile" se manca, mai 0 inventato |
+| CAT-04 | Come proprietario voglio aggiungere subito un anime mancante | Form rapido in Esplora/empty state crea un record `origin=MANUAL` via API con validazione e audit, visibile e aggiungibile alla lista; non proprietario → 403 |
 | LIB-01 | Voglio creare la watchlist | Aggiunta senza duplicati, stato PLANNING |
 | LIB-02 | Voglio aggiornare il progresso | +1 atomico e idempotente, vincoli e visualizzazione |
 | LIB-03 | Voglio mantenere i completati | Cambio stato, date, filtri |
 | LIB-04 | Voglio dare un voto personale | Decimali salvati correttamente in decimi, voto indipendente |
 | LIB-05 | Voglio aggiungere preferiti e note | Persistenza privata e aggiornamento |
-| RANK-01 | Voglio ordinare i miei anime | Ordine, posizione e tie-break corretti per voto |
-| RANK-02 | Voglio filtrare i romance | Filtri genere, AND/OR, periodo, formato, stato |
+| RANK-01 | Voglio ordinare i miei anime | Ranking generale e per genere; ordine, posizione e tie-break corretti per voto |
+| RANK-02 | Voglio filtrare i romance | Filtri combinabili: genere, AND/OR, periodo, formato, stato |
+| RANK-03 | Voglio confrontare con l'esterno | Ranking esterno con ambito veritiero e switch fonte, se il provider autorizzato lo supporta |
 | DASH-01 | Voglio riepilogo dell'attività | Conteggi reali e azioni rapide |
-| ADMIN-01 | Voglio amministrare l'installazione | Django Admin configurato: utenti, ruoli, catalogo manuale, audit in sola lettura, ultimo Super Admin protetto, dati privati esclusi |
-| OPS-01 | Voglio dati portabili | Export JSON completo dei propri dati (CSV in P1) |
+| ADMIN-01 | Voglio amministrare l'installazione | Django Admin configurato: utenti e gruppi/permessi nativi, catalogo, audit in sola lettura, ultimo Super Admin protetto, dati privati esclusi, MFA obbligatoria |
+| OPS-01 | Voglio dati portabili | Export JSON completo dei propri dati (CSV in v0.3) |
 | OPS-02 | Voglio proteggere il catalogo personale | Backup cifrato con chiave separata e prova di ripristino documentata |
 | QA-01 | Voglio usarla anche da smartphone | Test 360 px, tastiera, axe e scenari di errore/conflitto |
 
-**Backlog MVP-B (P0\*, dopo il gate provider):** CAT-03 voto esterno con fonte, scala e timestamp corretti e fallback se manca; RANK-03 ranking esterno con ambito veritiero e switch fonte. Non fanno parte del primo rilascio.
+### 20.2 Backlog v0.2/v0.3
 
-### 20.2 Backlog P1
+- **v0.2:** RATE-01 valutazioni secondarie; TAG-01 tag personali; TAG-02 filtri tag/spoiler; REV-01 recensioni (se ancora utili dopo l'uso reale della v0.1).
+- **v0.3:** RANK-04 ranking manuali; RANK-05 filtri salvati; RANK-06 differenza community e hidden gems; STAT-01 statistiche avanzate di generi e attività; IMP-01 preview/commit import; OPS-03 export CSV; LIB-06 cronologia/rewatch se prioritario; PERF-01 ottimizzazioni query solo dopo misurazioni.
 
-TAG-01 tag personali; TAG-02 filtri tag/spoiler; RATE-01 valutazioni secondarie; REV-01 recensioni; RANK-04 ranking manuali; RANK-05 filtri salvati; RANK-06 differenza community e hidden gems; STAT-01 statistiche generi e attività; IMP-01 preview/commit import; OPS-03 export CSV; ADMIN-02 API admin JSON/UI admin dedicata solo se Django Admin risulterà insufficiente; UX-01 miglioramenti tema e rapidità; LIB-06 cronologia/rewatch se prioritario.
+### 20.3 Backlog v0.4/v0.5 e oltre
 
-### 20.3 Backlog P2/P3
-
-SOC-01 inviti e modalità registrazione; SOC-02 profilo e privacy; SOC-03 amicizia/blocco; SOC-04 voti amici; SOC-05 ranking amici; SOC-06 community interna e soglie; SOC-07 moderazione, notifiche e sospensione; SOC-08 confronto e compatibilità; SOC-09 liste condivise; DISC-01 raccomandazioni; PUB-01 revisione sicurezza e privacy, solo per eventuale apertura pubblica.
+- **v0.4:** SOC-01 inviti; SOC-02 profilo e privacy per amici; SOC-03 amicizie, richieste e blocchi.
+- **v0.5:** SOC-04 voti degli amici; SOC-05 ranking amici; SOC-06 community interna con consenso e soglie; SOC-07 moderazione e report; SOC-08 confronto e affinità. Ranking bayesiano solo se i dati reali lo richiedono.
+- **Dopo v1.0 / solo se necessario:** ADMIN-02 API admin JSON o UI admin dedicata; SOC-09 liste condivise; DISC-01 raccomandazioni; PUB-01 registrazione pubblica e revisione sicurezza/privacy dedicata.
 
 ### 20.4 Regola di rilascio
 
-Non attivare funzionalità social soltanto perché le tabelle esistono. Tutte le nuove feature sono disabilitate per default fino al superamento dei relativi test di autorizzazione e privacy. Non espandere il ranking esterno prima di avere confermato le condizioni del provider. **MVP-A deve poter essere rilasciato senza alcun provider esterno:** se un requisito P0 di MVP-A dipende da una fonte esterna, non è P0.
+Non attivare funzionalità rimandate solo perché le tabelle esistono. Tutte le funzionalità rimandate sono disabilitate per default fino a quando non entrano nella versione prevista e non superano i relativi test di autorizzazione e privacy. I dati esterni si attivano solo dopo il gate provider (§14.5); nessun punteggio viene inventato. **La v0.1 punta a includere il provider autorizzato:** se il gate non è superato, il fallback manuale mantiene l'app utilizzabile ma l'integrazione esterna resta un obiettivo aperto e un rischio registrato, non un requisito silenziosamente cancellato.
 
 ### 20.5 Criterio di successo e uso reale
 
-Il progetto è riuscito quando l'autore usa l'app in modo continuativo per almeno 2–4 settimane (gestisce le proprie liste e i propri voti lì, senza tornare a fogli di calcolo), con test di isolamento e prova di restore verdi. Solo dopo si apre P1; le funzionalità social si avviano dopo feedback reale d'uso, non solo perché previste. Annotare in un diario breve i problemi d'uso incontrati per ordinarli in P1/P2.
+Il progetto è riuscito quando l'autore usa la v0.1 in modo continuativo per almeno 2–4 settimane (gestisce le proprie liste e i propri voti lì, senza tornare a fogli di calcolo e senza dover inserire manualmente ogni titolo), con test di isolamento e prova di restore verdi. Solo dopo si apre la v0.2; le funzionalità rimandate si avviano dopo feedback reale d'uso, non solo perché previste. Annotare in un diario breve i problemi d'uso incontrati per ordinarli nelle versioni successive.
 
 ## 21. Test e criteri di accettazione
 
 ### 21.1 Strategia
 
-- **Backend unit (pytest):** conversione punteggi `Decimal` → decimi, filtri, spareggi e normalizzazione titoli, transizioni di stato, differenze, formule bayesiane, servizi di autorizzazione.
-- **Backend integration (pytest-django, PostgreSQL reale via Testcontainers o servizio CI):** transazioni, CHECK/FK/unique, ownership, query di ranking con cursore e verifica `EXPLAIN` su dataset seed, API Django Ninja con sessione+CSRF, revoca sessioni, rate limit, permessi Django Admin.
+- **Backend unit (pytest):** conversione punteggi `Decimal` → decimi, filtri, spareggi e normalizzazione titoli, transizioni di stato, differenze, validazione/firma del cursore, service di autorizzazione. Eventuali formule avanzate (bayesiano) si testano solo quando introdotte.
+- **Backend integration (pytest-django, PostgreSQL reale via Testcontainers o servizio CI):** transazioni, CHECK/FK/unique, ownership, query di ranking con cursore firmato e paginazione stabile (nessun gate `EXPLAIN` in v0.1), API Django Ninja con sessione+CSRF, logout corrente e logout-all, revoca sessioni, rate limit, MFA e permessi Django Admin. Ottimizzazioni e `EXPLAIN` solo ad hoc se una query risulta lenta.
 - **Concorrenza (`backend/tests/concurrency/`):** +1 paralleli con chiavi diverse e retry della stessa chiave; due admin che tentano di retrocedere l'ultimo Super Admin; riordino concorrente di una collezione; conflitto di versione.
 - **Contratto:** schema OpenAPI generato da Django e committato; client TS rigenerato in CI; drift check fallisce su qualunque differenza. Type checking Python (mypy/django-stubs consigliato sui service core) e TypeScript strict.
-- **Frontend:** eslint + `tsc --noEmit`; Vitest solo per utilità/UI pura se utile; Playwright E2E per login, CSRF, aggiunta, progresso, voto, ranking, export, link admin e mobile 360 px; axe-core sulle schermate principali, percorso da tastiera; verifica che HTML e payload RSC non espongano dati privati.
+- **Frontend:** eslint + `tsc --noEmit`; Playwright E2E per login, CSRF, logout corrente/globale, aggiunta, progresso, voto, ranking, export, link admin e mobile 360 px; axe-core sulle schermate principali, percorso da tastiera; verifica che HTML e payload RSC non espongano dati privati.
 - **Provider:** `FakeProvider` deterministico e fixture create per il progetto, nessuna dipendenza da rete o dati reali; errori/timeout simulati con mock HTTP (es. `respx`) nei test backend.
 - **CI su ogni modifica:** Ruff, `manage.py check --deploy`, `makemigrations --check --dry-run`, pytest, OpenAPI drift check, eslint/tsc, build Next, Playwright, `pip-audit`/`npm audit`; scan immagini prima del rilascio.
 
@@ -1213,25 +1261,29 @@ Il progetto è riuscito quando l'autore usa l'app in modo continuativo per almen
 | T07 | +1 parallelo e retry con stessa chiave | Due azioni distinte contano due episodi; retry non duplica |
 | T08 | Filtro Romance AND Comedy | Solo titoli con entrambi i generi |
 | T09 | Filtro Romance OR Comedy | Titoli con almeno un genere, senza duplicati |
-| T10 | Cambio ranking da personale a esterno (MVP-B) | Cambia fonte/ordine senza modificare voti personali |
+| T10 | Cambio ranking da personale a esterno (con provider configurato) | Cambia fonte/ordine senza modificare voti personali |
 | T11 | Punteggio mancante | Testo non disponibile, non 0; escluso dal ranking pertinente |
 | T12 | Parità punteggio e cambio pagina | Ordine deterministico e posizione coerente |
-| T13 | Provider offline / dati scaduti (MVP-B) | Liste e voti propri disponibili; fallback chiaro |
+| T13 | Provider offline / dati scaduti (con provider configurato) | Liste e voti propri disponibili; fallback chiaro |
 | T14 | Export proprio | Tutti i record personali previsti, nessun dato altrui |
-| T15 | User prova a modificare ruolo | 403, nessuna modifica |
+| T15 | Utente non privilegiato prova a modificare flag/permessi (`is_staff`, `is_superuser`, gruppi) o dati altrui | 403, nessuna modifica |
 | T16 | Eliminazione ultimo Super Admin | Operazione impedita |
-| T17 | Import ripetuto e caso ambiguo (P1) | Nessun duplicato; conferma necessaria |
-| T18 | Voto cambia in ranking manuale (P1) | Posizione manuale resta invariata |
-| T19 | Richiesta amicizia pendente (P2) | Nessun dato FRIENDS leggibile |
-| T20 | Amicizia accettata, lista privata (P2) | Lista non visibile, dati FRIENDS consentiti visibili |
-| T21 | Blocco o revoca privacy (P2) | Revoca immediata di contenuti e cache condivise |
-| T22 | Aggregato sotto soglia (P2) | Dati insufficienti, nessuna statistica troppo granulare |
-| T23 | Utente disattiva contributo (P2) | Media/conteggio aggiornati, voto personale invariato |
+| T17 | Import ripetuto e caso ambiguo (v0.3) | Nessun duplicato; conferma necessaria |
+| T18 | Voto cambia in ranking manuale (v0.3) | Posizione manuale resta invariata |
+| T19 | Richiesta amicizia pendente (v0.4) | Nessun dato FRIENDS leggibile |
+| T20 | Amicizia accettata, lista privata (v0.4) | Lista non visibile, dati FRIENDS consentiti visibili |
+| T21 | Blocco o revoca privacy (v0.4) | Revoca immediata di contenuti e cache condivise |
+| T22 | Aggregato sotto soglia (v0.5) | Dati insufficienti, nessuna statistica troppo granulare |
+| T23 | Utente disattiva contributo (v0.5) | Media/conteggio aggiornati, voto personale invariato |
 | T24 | Backup e restore su ambiente isolato | Liste, voti e integrità ripristinati |
 | T25 | Mobile 360 px e navigazione tastiera | Funzioni principali utilizzabili, senza clipping; axe senza violazioni gravi sulle schermate principali |
 | T26 | Mutazione senza CSRF o con token errato | 403 `CSRF_FAILED`, nessuna modifica; con sessione e token validi la stessa richiesta riesce |
-| T27 | Logout, sospensione, reset password o cambio ruolo | Le richieste successive con il vecchio cookie ricevono 401; la riattivazione non ripristina le sessioni precedenti |
+| T27 | Logout della sessione corrente (un dispositivo) | `POST /auth/logout` invalida solo il cookie corrente; una seconda sessione dello stesso utente su un altro dispositivo resta attiva e utilizzabile |
 | T28 | A apre pagina SSR/RSC o endpoint Next di B / ispeziona payload e cache | Nessun dato privato di B in HTML, payload RSC, risposte Next, cache o messaggi d'errore |
+| T29 | Logout da tutti i dispositivi o evento di sicurezza | `logout-all`, sospensione, reset password o cambio permessi revocano tutte le sessioni; i vecchi cookie ricevono 401; la riattivazione non ripristina le sessioni precedenti |
+| T30 | Accesso a Django Admin senza MFA | Utente staff autenticato ma senza MFA, o accesso diretto a `/admin/login/`, viene respinto/rediretto al flusso `allauth`; con MFA verificata l'accesso riesce; nessun bypass del form nativo |
+| T31 | Proprietario aggiunge un anime mancante dall'interfaccia principale | Il form rapido crea un record `origin=MANUAL` visibile e aggiungibile alla lista, registrato in audit; chiamata di un non proprietario → 403; URL copertina non ammesso rifiutato |
+| T32 | Cursore di paginazione manomesso o incompatibile | Payload o firma alterati → 400 `INVALID_CURSOR`; cursore valido funziona; sort/filtri incoerenti rifiutati; nessun valore del client finisce in query non parametrizzate |
 
 ### 21.3 Test di isolamento dati
 
@@ -1239,69 +1291,75 @@ Creare almeno tre utenti A, B, C oltre al Super Admin. A e B possono avere lo st
 
 - A non possa leggere o modificare la scheda `user_anime` di B manipolando ID e payload, né via API né tramite Server Components/route handler Next.
 - I ranking personali di A e B differiscano correttamente; chiamate senza cookie o con cookie falsificato non restituiscano dati; una richiesta senza CSRF valido non modifichi nulla.
-- Il ruolo Admin e il Super Admin non ottengano voti, note o liste private dal pannello Django Admin ordinario né dagli endpoint: i modelli personali non sono registrati o sono redatti; solo l'accesso tecnico dell'operatore al DB resta fuori dal controllo applicativo.
+- Il gruppo Admin e il Super Admin non ottengano voti, note o liste private dal pannello Django Admin ordinario né dagli endpoint: i modelli personali non sono registrati o sono redatti; nessun accesso a `/admin/` senza MFA verificata; solo l'accesso tecnico dell'operatore al DB resta fuori dal controllo applicativo.
 - I dati privati non appaiano in paginazione, esportazioni, dashboard, log, messaggi d'errore, proprietà JSON, HTML renderizzato, payload RSC di Next o cache SSR; ispezionare anche le risposte delle pagine, non solo le API.
-- La revoca di sessione (logout, sospensione, cambio ruolo, reset password) renda immediatamente inutilizzabili i vecchi cookie; la riattivazione non riattivi sessioni precedenti.
-- In P2, B condivida il proprio voto solo agli amici autorizzati; C non deve ricavarlo da risultati, aggregazioni o endpoint non consentiti.
+- `logout` chiude solo la sessione corrente; `logout-all` e gli eventi di sicurezza (sospensione, cambio permessi, reset password) rendono immediatamente inutilizzabili tutti i vecchi cookie; la riattivazione non riattiva sessioni precedenti.
+- In v0.4/v0.5, B condivida il proprio voto solo agli amici autorizzati; C non deve ricavarlo da risultati, aggregazioni o endpoint non consentiti.
 - L'eliminazione account o il blocco non lasci dati leggibili tramite vecchie sessioni, link, cache o pagine SSR.
 
-### 21.4 Definition of Done MVP-A
+### 21.4 Definition of Done v0.1
 
-- [ ] Installazione documentata e riproducibile (Compose `proxy` + `web` + `api` + `db`), avvio senza account di default insicuri, `bootstrap_admin` documentato.
+- [ ] Installazione documentata e riproducibile (Compose `caddy` + `web` + `api` + `db`), avvio senza account di default insicuri, `bootstrap_admin` documentato; nessun worker dedicato necessario.
 - [ ] Migrazioni Django pulite (`makemigrations --check`), OpenAPI e client TypeScript allineati (drift check verde), `manage.py check --deploy` pulito in produzione.
-- [ ] Login/logout con sessioni DB revocabili, CSRF e MFA TOTP per il Super Admin in produzione; autorizzazione verificata con più account; test di isolamento verdi.
-- [ ] Catalogo manuale utilizzabile e ricercabile (indice titoli normalizzati); decisione provider documentata in ADR (gate avviato, superato o chiuso) senza bloccare MVP-A.
+- [ ] Login/logout `django-allauth` con sessioni DB revocabili, CSRF, logout corrente distinto da logout-all; MFA TOTP per il Super Admin e per qualunque accesso a Django Admin, con login nativo admin non aggirabile; autorizzazione verificata con più account e permessi nativi Django; test di isolamento verdi.
+- [ ] Catalogo e ricerca utilizzabili da provider autorizzato e dal fallback manuale; gate provider documentato in ADR (superato, in corso o non idoneo con rischio registrato); form rapido di aggiunta anime mancante funzionante per il proprietario.
 - [ ] Watchlist, in visione, completati, pausa, abbandono, progresso atomico/idempotente, voti in decimi, note e preferiti persistenti.
-- [ ] Ranking personale e filtri corretti con tie-break deterministico e cursore; dashboard, statistiche base e UI responsive/accessibile (WCAG 2.2 AA sulle schermate principali, axe verde).
-- [ ] Django Admin minimo: utenti, ruoli, catalogo manuale, configurazione, audit in sola lettura, ultimo Super Admin protetto, dati privati esclusi; registrazione privata di default.
+- [ ] Ranking generale e per genere, personale ed esterno (se provider attivo), filtri combinabili corretti, tie-break deterministico e cursore firmato; dashboard, statistiche di base e UI responsive/accessibile (WCAG 2.2 AA sulle schermate principali, axe verde).
+- [ ] Django Admin minimo con gruppi/permessi nativi: utenti, ruoli/permessi, catalogo, configurazione, audit in sola lettura, ultimo Super Admin protetto, dati privati esclusi; registrazione privata di default.
 - [ ] Export JSON verificato; backup cifrato con chiave separata e prova di restore eseguita e registrata.
-- [ ] Test principali verdi (unit, integrazione, concorrenza, E2E, drift); nessuna vulnerabilità critica nota non gestita; nessuna logica di dominio in Next e nessun segreto in `NEXT_PUBLIC_*`.
-- [ ] Nessun dato dimostrativo presentato come reale; funzionalità P1/P2 non terminate disabilitate.
+- [ ] Test principali verdi (unit, integrazione, concorrenza, E2E, drift, T01–T32); nessuna vulnerabilità critica nota non gestita; nessuna logica di dominio in Next e nessun segreto in `NEXT_PUBLIC_*`.
+- [ ] Nessun dato dimostrativo presentato come reale; funzionalità rimandate (v0.2+) non attivate prima del tempo.
 - [ ] README di avvio, manutenzione, troubleshooting e recovery; uso quotidiano avviato secondo §20.5.
 
-**MVP-B** si considera concluso solo se il gate di §14.5 è superato e il ranking esterno dichiara ambito e limiti della fonte, con fallback verificato quando il provider è offline.
+**Nota v0.1:** il provider esterno autorizzato fa parte dell'obiettivo della v0.1. Se il gate non è superato entro il rilascio, il fallback manuale consente comunque di usare l'app ma la parte esterna va dichiarata come obiettivo aperto nel registro rischi, senza spostarla silenziosamente di versione né simulare dati.
 
 ## 22. Decisioni aperte e rischi
 
 ### 22.1 Registro decisioni (ADR)
 
-La direzione **backend Python/Django + frontend Next.js solo UI** è stata indicata dall'utente il 18 dicembre 2026 e si considera accettata in questo documento. I dettagli attuativi (libreria auth, Django Ninja, rate limiting, provider, ecc.) restano proposte da confermare in M0. Ogni decisione confermata diventa un ADR in `docs/adr/NNNN-titolo.md` con: stato (Proposta / Accettata / Sostituita), data, contesto, opzioni considerate, decisione, conseguenze. Una decisione Accettata si cambia solo con un nuovo ADR che la sostituisce, non con modifiche implicite al codice.
+Lo **stack definitivo** (Next.js + TypeScript con Tailwind CSS e shadcn/ui; Django con API REST Django Ninja; Django + `django-allauth`; PostgreSQL; Caddy; Docker Compose; pytest + Playwright; monorepo Git), la **roadmap per versioni v0.1–v1.0** e le precisazioni su MFA per Django Admin, logout corrente/globale, cursore firmato, ruoli nativi Django e aggiunta rapida del catalogo sono stati indicati dall'utente il 19 dicembre 2026 e si considerano accettati. Restano proposte da confermare in M0 solo i dettagli attuativi (es. modalità headless di `django-allauth`, provider specifico, soglie di rate limiting). Ogni decisione confermata diventa un ADR in `docs/adr/NNNN-titolo.md` con: stato (Proposta / Accettata / Sostituita), data, contesto, opzioni considerate, decisione, conseguenze. Una decisione Accettata si cambia solo con un nuovo ADR che la sostituisce, non con modifiche implicite al codice.
 
 | Decisione | Default consigliato | Stato | Quando confermare |
 |---|---|---|---|
-| Architettura applicativa | Backend Django (dominio, auth, sessioni, admin, API OpenAPI) + frontend Next.js solo presentazione; PostgreSQL; stesso dominio via reverse proxy (§13.5) | Accettata (direzione utente, 18/12/2026); dettagli attuativi in ADR-001 | M0 |
+| Architettura e stack applicativo | Frontend Next.js + TypeScript (Tailwind CSS + shadcn/ui); backend Django + API REST Django Ninja; autenticazione Django + `django-allauth`; PostgreSQL; Caddy; Docker Compose; pytest + Playwright; monorepo Git; stesso dominio via reverse proxy (§13.5) | Accettata (direzione utente, 19/12/2026); dettagli attuativi in ADR-001 | M0 |
 | Nome e branding | AnimeRank, grafica originale dark viola | Proposta | M0 |
-| Hosting | Docker Compose (`proxy`, `web`, `api`, `db`, worker opzionale), modalità privata, PostgreSQL | Proposta | M0 |
-| Fonte anime | Adapter indipendente; MVP-A manuale; fonte attivata solo se il gate §14.5 è superato (MVP-B) | Proposta | M0 (gate bloccante) |
-| Login e sessioni | Django unico proprietario: sessioni DB, cookie `__Host-` Secure/HttpOnly/SameSite Lax, CSRF; `django-allauth` headless (da verificare) o endpoint Ninja dedicati; Argon2; MFA TOTP per Super Admin | Proposta | M0–M1 |
-| API e contratto | Django Ninja sotto `/api/v1`, OpenAPI generato, client TS generato, drift check in CI, nessuna logica di dominio in Next | Proposta | M0 |
-| Rate limiting | Contatori in PostgreSQL (`django-axes` + throttle Ninja), niente Redis in MVP | Proposta | M0 |
-| Ambito ranking esterno | Catalogo coperto dalla fonte, se supportato e autorizzato; ambito sempre dichiarato | Proposta | M0–M2 (MVP-B) |
+| Hosting e container | Docker Compose (`caddy`, `web`, `api`, `db`), modalità privata, PostgreSQL; nessun worker dedicato in v0.1 | Accettata per lo stack; dettagli hosting in ADR M0 | M0 |
+| Fonte anime | Ricerca provider in parallelo da M0; fonte autorizzata integrata nella v0.1; catalogo manuale fallback + aggiunta rapida; gate §14.5 per l'attivazione in produzione | Proposta | M0 (gate) / M2 (integrazione) |
+| Login, MFA e logout | Django + `django-allauth`, sessioni DB, cookie `__Host-` Secure/HttpOnly/SameSite Lax, CSRF, Argon2; MFA TOTP obbligatoria per Super Admin e per qualunque accesso a Django Admin (login nativo admin disabilitato/rediretto, nessun bypass); logout sessione corrente distinto da logout-all | Accettata (stack e requisiti utente, 19/12/2026); modalità headless da verificare in M0 | M0–M1 |
+| Ruoli e permessi | Auth nativa Django (`Group`, `Permission`, `is_staff`, `is_superuser`) come unica fonte; nessuna colonna `role` autorevole né permessi duplicati | Accettata (requisito utente, 19/12/2026) | M0–M1 |
+| API e contratto | Django Ninja REST sotto `/api/v1`, OpenAPI generato, client TS generato, drift check in CI, nessuna logica di dominio in Next | Accettata (stack definitivo); dettagli OpenAPI in ADR M0 | M0 |
+| Paginazione | Cursore keyset opaco firmato con HMAC e validato (schema, firma, filtri/sort); payload usato solo dopo verifica; 400 `INVALID_CURSOR` | Accettata (requisito utente, 19/12/2026) | M0–M2 |
+| Rate limiting | Contatori in PostgreSQL (`django-axes` + throttle Ninja), niente Redis in v0.1 | Proposta | M0 |
+| Ambito ranking esterno | Catalogo coperto dalla fonte, se supportato e autorizzato; ambito sempre dichiarato; nella v0.1 se il gate è superato | Proposta | M0–M2 |
 | Voti | Scala 1–10, passo 0,1, salvati in decimi interi, principale indipendente | Proposta | M1–M3 |
-| Export CSV | P1; P0 solo JSON | Proposta | M0 |
-| Valutazioni secondarie | Facoltative, P1 | Proposta | M6 |
-| Ranking manuale | Collezioni distinte dai ranking automatici, P1 | Proposta | M6 |
-| Privacy | Tutto privato per default, pubblicazione opt-in | Proposta | M1 e M7 |
-| Soglia community | 5 contributori, score ponderato opzionale m=10 | Proposta | M7 |
-| Invitare amici | Modalità su invito, non pubblica | Proposta | M7 |
-| Rewatch | Un record corrente nell'MVP e cicli successivi | Proposta | M6 |
-| Titoli e lingua | UI italiana, titoli originali/inglesi/romanizzati in `anime_titles`, fallback disponibile | Proposta | M0 |
-| Import | Prima export proprietario JSON, poi formati esterni ufficiali | Proposta | M6 |
+| Export CSV | v0.3; v0.1 solo JSON | Proposta | M0 |
+| Valutazioni secondarie | Facoltative, v0.2 | Proposta | v0.2 |
+| Ranking manuale | Collezioni distinte dai ranking automatici, v0.3 | Proposta | v0.3 |
+| Privacy | Tutto privato per default; condivisione opt-in da v0.4 | Proposta | M1 / v0.4 |
+| Community e soglia | Media semplice con soglia 5 contributori in v0.5; ranking bayesiano rimandato, solo se necessario su dati reali | Proposta | v0.5 / dopo |
+| Invitare amici | Modalità su invito da v0.4; registrazione pubblica non prima di dopo v1.0 | Proposta | v0.4 |
+| Rewatch | Un record corrente in v0.1; cicli successivi in v0.3 se prioritario | Proposta | v0.3 |
+| Titoli e lingua | UI italiana; titoli originali/inglesi/romanizzati in `anime_titles`, fallback disponibile | Proposta | M0 |
+| Import | Prima export proprietario JSON in v0.1; import esterni in v0.3 | Proposta | v0.3 |
+| Worker dedicati | Nessun worker/queue in v0.1: management command e cron dell'host; rivalutare solo con necessità misurate | Accettata (rimandato, 19/12/2026) | Dopo v0.1 |
 
 ### 22.2 Rischi
 
 | Rischio | Impatto | Mitigazione |
 |---|---|---|
-| Fonte vieta un tracker indipendente | Alto | Gate bloccante M0 con ADR e matrice dati; MVP-A manuale indipendente; provider alternativo; niente scraping |
-| Doppio runtime Django + Next: complessità operativa e contratto | Medio | Confini vincolanti §13.5, stesso dominio via proxy, niente logica in Next, OpenAPI + codegen + drift check, Compose unico; in M0 valutare l'attrito reale ed eventualmente ridurre a un solo runtime con ADR |
-| Deriva contratto API o auth duplicata | Medio | Django unico proprietario di auth/dominio; client generato; drift check in CI; test E2E login/CSRF; code review sui confini |
+| Fonte vieta un tracker indipendente o nessun provider idoneo entro M2 | Alto | Ricerca provider in parallelo da M0; gate con ADR e matrice dati; fallback manuale + quick-add sempre utilizzabili; provider alternativo; niente scraping; se il gate resta aperto, rischio registrato e obiettivo esterno v0.1 dichiarato non concluso |
+| Doppio runtime Django + Next: complessità operativa e contratto | Medio | Confini vincolanti §13.5, stesso dominio via Caddy, niente logica in Next, OpenAPI + codegen + drift check, Compose unico; in M0 valutare l'attrito reale ed eventualmente ridurre a un solo runtime con ADR |
+| Deriva contratto API o auth duplicata | Medio | Django unico proprietario di auth/dominio; `django-allauth` unico flusso di login; client generato; drift check in CI; test E2E login/CSRF; code review sui confini |
+| Bypass della MFA tramite login nativo di Django Admin | Alto | `/admin/login/` disabilitato o rediretto a `allauth`; custom `AdminSite.has_permission`/middleware richiede sessione `allauth` + MFA verificata; test T30; audit accessi admin |
+| Ruoli/permessi duplicati e incoerenti | Medio | Auth nativa Django come unica fonte (`Group`, `Permission`, `is_staff`, `is_superuser`); nessuna colonna `role`; service con audit per modifiche privilegiate; test T15 |
+| Cursore di paginazione manomesso | Medio | Firma HMAC verificata prima del decode, schema e filtri validati, 400 `INVALID_CURSOR`, valori solo parametri tipizzati, test T32 |
 | Dipendenza da punteggi/layout dei provider | Alto | Adapter e mapping ID interni; niente score artificiale; matrice dati per campo |
 | Esposizione voti privati tramite API o rendering Next | Alto | Autorizzazione a livello risorsa in Django, test di isolamento anche su HTML/RSC/cache SSR, `no-store`, payload minimi |
 | Perdita database o migrazione fallita | Alto | Backup cifrati con chiave separata, restore provati, strategia expand/contract, transazioni, release con recovery |
-| Esposizione del server a Internet | Alto | Proxy HTTPS o VPN, aggiornamenti, segreti, rate limit, MFA Super Admin, scan dipendenze/immagini |
-| Duplicati quando cambia provider | Medio | Identificativi canonici, matching verificato, mapping manuale |
-| Ranking distorti da campioni piccoli | Medio | Conteggi, soglie, media e formula esplicita |
-| Scope creep social o P1 | Medio | Feature flag, MVP-A con DoD, criterio d'uso §20.5 |
+| Esposizione del server a Internet | Alto | Caddy HTTPS o VPN, aggiornamenti, segreti, rate limit, MFA obbligatoria per Super Admin e accesso Django Admin, scan dipendenze/immagini |
+| Duplicati quando cambia provider | Medio | Identificativi canonici, matching verificato, mapping manuale; record manuali con `origin=MANUAL` associati solo tramite mapping curato |
+| Ranking distorti da campioni piccoli | Medio | Conteggi, soglie, media semplice esplicita; bayesiano solo in seguito se necessario |
+| Overengineering e scope creep oltre la v0.1 | Medio | Tabella "subito/rimandato" §2, versioni v0.1–v1.0, DoD v0.1, criterio d'uso §20.5; funzionalità rimandate disabilitate |
 | Metadati incompleti (durata, episodi) | Medio | Campi nullabili, no stime spacciate per fatti |
 | Poco spazio/RAM su NAS/VPS (build Next, due runtime) | Medio | Metriche, limiti, backup, build in CI o fuori dall'host, sizing verificato |
 
@@ -1313,18 +1371,18 @@ La direzione **backend Python/Django + frontend Next.js solo UI** è stata indic
 - [Kitsu — JSON:API Documentation](https://hummingbird-me.github.io/api-docs/) — documentazione tecnica; non implica autorizzazione generalizzata al riutilizzo dei dati; consultato il 18/12/2026.
 - [MyAnimeList API ufficiale](https://myanimelist.net/apiconfig/references/api/v2) — candidato da verificare con i relativi termini d'uso.
 - [Jikan](https://jikan.moe/) — interfaccia non ufficiale, da non usare per aggirare i limiti dell'API ufficiale; candidato da verificare prima di un'integrazione.
-- [Django](https://docs.djangoproject.com/), [Django Ninja](https://django-ninja.dev/), [django-allauth](https://docs.allauth.org/), [django-axes](https://django-axes.readthedocs.io/), [Next.js](https://nextjs.org/docs), [openapi-typescript](https://openapi-ts.dev/), [PostgreSQL](https://www.postgresql.org/docs/), [Docker Compose](https://docs.docker.com/compose/), [Playwright](https://playwright.dev/) — riferimenti per l'implementazione, da consultare per versioni correnti e compatibilità effettive.
+- [Django](https://docs.djangoproject.com/), [Django Ninja](https://django-ninja.dev/), [django-allauth](https://docs.allauth.org/), [django-axes](https://django-axes.readthedocs.io/), [Next.js](https://nextjs.org/docs), [Tailwind CSS](https://tailwindcss.com/docs), [shadcn/ui](https://ui.shadcn.com/), [openapi-typescript](https://openapi-ts.dev/), [PostgreSQL](https://www.postgresql.org/docs/), [Caddy](https://caddyserver.com/docs/), [Docker Compose](https://docs.docker.com/compose/), [pytest](https://docs.pytest.org/), [Playwright](https://playwright.dev/) — riferimenti per l'implementazione, da consultare per versioni correnti e compatibilità effettive.
 - [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) — riferimento per verifica della sicurezza applicativa in fase di implementazione.
 
 ---
 
 ## Prossimo passo pratico
 
-1. Scrivere gli ADR di M0: ADR-001 architettura Django + Next.js con confini §13.5; ADR auth/sessioni/CSRF (confronto `django-allauth` headless vs endpoint Ninja dedicati, con prova di revoca e MFA); ADR rate limiting; avvio del gate provider con responsabile e data. Confermare nome, hosting, scala voti ed export.
-2. Creare lo scheletro del repository come in §13.3: backend Django (utente custom prima della prima migrazione), frontend Next.js, Caddy, PostgreSQL in Compose, schema OpenAPI + client TS generato e CI minima (lint, test, drift check).
-3. Eseguire i due spike timeboxati di M0: (a) login → sessione → CSRF → MFA → logout/sospensione end-to-end da Next a Django; (b) query ranking personale con filtri, tie-break, cursore e `EXPLAIN`. Se il doppio runtime mostra attrito eccessivo, decidere con ADR entro M0.
-4. Implementare schema MVP-A, `bootstrap_admin` e test di isolamento, CSRF e concorrenza; poi adapter manuale + `FakeProvider` con pochi anime dimostrativi chiaramente etichettati e convalidare il flusso completo Esplora → Watchlist → Visione → Completato → Voto → Ranking Romance.
-5. Completare dashboard, Django Admin minimo, export JSON, backup cifrato con chiave separata, prova di restore e QA (E2E, axe, 360 px); distribuire in modalità privata e usare l'app per 2–4 settimane secondo §20.5.
-6. Solo dopo: se il gate provider è superato, avviare MVP-B con provenienza e ambito dichiarati; poi P1 e funzionalità social in base al feedback reale.
+1. Scrivere gli ADR di M0: ADR-001 architettura e stack definitivo (Next.js + TypeScript/Tailwind/shadcn; Django + Django Ninja REST; Django + `django-allauth`; PostgreSQL; Caddy; Compose; monorepo Git) con confini §13.5; ADR auth/sessioni (verifica della modalità headless/API di `django-allauth`, MFA obbligatoria anche per Django Admin, logout corrente vs logout-all); ADR ruoli nativi Django; ADR cursore firmato; ADR rate limiting. **Avviare contestualmente il gate provider** con candidati, matrice dati, responsabile e data di decisione.
+2. Creare lo scheletro del monorepo come in §13.3: backend Django (utente custom prima della prima migrazione), frontend Next.js, Caddy, PostgreSQL in Compose, schema OpenAPI + client TS generato e CI minima (lint, test, drift check).
+3. Eseguire i due spike timeboxati di M0: (a) login → sessione → CSRF → MFA → logout corrente/logout-all/sospensione end-to-end da Next a Django, inclusa la verifica che `/admin/` non sia raggiungibile senza MFA; (b) ranking personale con filtri, tie-break, cursore firmato e rifiuto di cursori manomessi. Niente tuning `EXPLAIN` in questa fase. Se il doppio runtime mostra attrito eccessivo, decidere con ADR entro M0.
+4. Implementare schema v0.1, `bootstrap_admin`, permessi nativi Django e test di isolamento, CSRF e concorrenza; integrare il provider autorizzato (o, in attesa del gate, il fallback manuale + `FakeProvider`) e il form rapido di aggiunta anime mancante per il proprietario; convalidare il flusso completo Esplora → Watchlist → Visione → Completato → Voto → Ranking generale/per genere.
+5. Completare dashboard, Django Admin minimo (MFA obbligatoria), export JSON, backup cifrato con chiave separata, prova di restore e QA (E2E, axe, 360 px); distribuire in modalità privata e usare l'app per 2–4 settimane secondo §20.5.
+6. Dopo la v0.1, procedere per versioni (v0.2 valutazioni/tag; v0.3 ranking manuali e statistiche; v0.4 inviti/amicizie/privacy; v0.5 community e confronto amici; v1.0 stabilizzazione) solo in base all'uso reale. Se il gate provider non è ancora superato, trattarlo come rischio aperto da chiudere, non come funzionalità completata; non introdurre worker dedicati, ranking bayesiano o ottimizzazioni avanzate prima che servano.
 
-**Risultato atteso:** un'app personale funzionante e controllabile, con backend Django proprietario di dominio, auth e admin, UI Next.js rapida e accessibile, una base multiutente e permessi già corretti, progettata per diventare gradualmente un tracker condiviso tra amici.
+**Risultato atteso:** un'app personale funzionante e controllabile (AnimeRank v0.1 — Tracker personale), con backend Django proprietario di dominio, auth e admin, UI Next.js rapida e accessibile, ricerca e schede da provider autorizzato (o fallback manuale rapido), ranking personale ed esterno, una base multiutente e permessi già corretti, progettata per crescere per versioni fino a diventare un tracker condiviso tra amici.
