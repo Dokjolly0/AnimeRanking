@@ -51,7 +51,7 @@ frontend/src/
       explore/page.tsx      # Esplora: ricerca paginata + aggiunta rapida anime mancante (proprietario)
       anime/[id]/page.tsx   # scheda anime: dettagli, voto esterno, gestione libreria completa
       library/page.tsx      # Le mie liste: filtri stato/preferiti, paginazione, riepilogo record
-      rankings/page.tsx     # segnaposto (task ranking)
+      rankings/page.tsx     # Ranking: sorgente, filtri combinabili, scope, paginazione
       settings/page.tsx     # segnaposto (task impostazioni/export/MFA)
     healthz/route.ts        # health check minimale per Compose
   components/
@@ -102,6 +102,14 @@ Collegata a `GET /api/v1/dashboard` (tipi generati): stato di caricamento con sk
 - Carica `GET /api/v1/library?limit=20` con filtri `status` e `favorite` (select "Stato di visione" e "Preferiti"). Il cambio filtro azzera la lista, mostra lo skeleton e richiama l'API; il cursore firmato viene passato com'è e comunque vincolato ai filtri correnti lato backend.
 - Ogni scheda mostra: titolo (link a `/anime/{id}`), badge stato con stile dedicato (non solo colore: testo esplicito), badge "★ Preferito", titolo originale, formato/anno/generi, anteprima nota privata (`line-clamp-2`), progresso `progress/totale ?? "?"`, voto personale o "Non valutato", priorità, date inizio → fine, pulsante "Apri scheda".
 - Stati: caricamento (skeleton + `role="status"`), errore (`role="alert"` con "Riprova" che incrementa `reloadKey`), lista vuota senza filtri (invito a Esplora) e lista vuota con filtri ("Azzera filtri"). "Carica altri titoli" usa `nextCursor` e accoda i risultati; `401` → `/login`.
+- Verifica del task: `pnpm lint`, `pnpm typecheck`, `pnpm build` verdi.
+
+## Ranking (`(app)/rankings/page.tsx`)
+
+- Form filtri: sorgente (`personal` / `external`), combinazione generi (`all` AND / `any` OR), stato personale, formato, `yearFrom`, `yearTo`, generi da checkbox (`GET /api/v1/anime/genres`) e `provider` (visibile solo per `external`). Validazione client su anni 1900–2100 e `yearFrom <= yearTo`; gli errori del backend (`400/422`, `429`) e di rete sono mostrati in `role="alert"` con "Riprova".
+- "Mostra ranking" applica i filtri (nuovo oggetto `applied` → effetto di fetch) e `GET /api/v1/rankings` con `limit=20`; "Azzera filtri" ripristina i default. "Carica altri risultati" usa `nextCursor` firmato e accoda gli item mantenendo le posizioni `rank` restituite dal backend.
+- Intestazione risultati: nome sorgente, totale, scala 1–10, **scope** dichiarato (`my-rated-anime` / `external-snapshots:...`) con spiegazione esplicita che il ranking esterno riguarda gli snapshot presenti nel catalogo locale e non l'intero catalogo del provider.
+- Lista responsive (non solo tabella): badge posizione numerico, titolo linkato alla scheda, titolo originale, formato/anno, per l'esterno provider e numero voti (più il voto personale se presente), punteggio grande a destra etichettato "Voto personale" o "Voto esterno". Stato vuoto con messaggio specifico per sorgente e pulsanti "Azzera filtri"/"Vai a Esplora".
 - Verifica del task: `pnpm lint`, `pnpm typecheck`, `pnpm build` verdi.
 
 ## Convenzioni UI

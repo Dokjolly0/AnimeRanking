@@ -1,5 +1,593 @@
-import { ComingSoon } from "@/components/coming-soon";
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FormEvent, useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { api, type components } from "@/lib/api/client";
+
+type RankingResponse = components["schemas"]["RankingResponse"];
+type RankingItem = components["schemas"]["RankingItemOut"];
+type GenreOut = components["schemas"]["GenreOut"];
+
+type SourceValue = "personal" | "external";
+type GenreMode = "all" | "any";
+type StatusValue = "" | components["schemas"]["Status"];
+type FormatValue = "" | components["schemas"]["Format"];
+
+const inputClass =
+  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong";
+const labelClass = "mb-1.5 block text-sm font-medium text-foreground";
+
+const STATUS_OPTIONS: Array<{ value: StatusValue; label: string }> = [
+  { value: "", label: "Qualsiasi stato" },
+  { value: "PLANNING", label: "Da guardare" },
+  { value: "WATCHING", label: "In visione" },
+  { value: "COMPLETED", label: "Completato" },
+  { value: "PAUSED", label: "In pausa" },
+  { value: "DROPPED", label: "Abbandonato" },
+];
+
+const FORMAT_OPTIONS: Array<{ value: FormatValue; label: string }> = [
+  { value: "", label: "Qualsiasi formato" },
+  { value: "TV", label: "TV" },
+  { value: "MOVIE", label: "Film" },
+  { value: "OVA", label: "OVA" },
+  { value: "ONA", label: "ONA" },
+  { value: "SPECIAL", label: "Special" },
+  { value: "OTHER", label: "Altro" },
+  { value: "UNKNOWN", label: "Sconosciuto" },
+];
+
+const FORMAT_LABELS: Record<string, string> = {
+  TV: "TV",
+  MOVIE: "Film",
+  OVA: "OVA",
+  ONA: "ONA",
+  SPECIAL: "Special",
+  OTHER: "Altro",
+  UNKNOWN: "Sconosciuto",
+};
+
+interface RankingFilters {
+  source: SourceValue;
+  genres: string[];
+  genreMode: GenreMode;
+  status: StatusValue;
+  format: FormatValue;
+  yearFrom: string;
+  yearTo: string;
+  provider: string;
+}
+
+function defaultFilters(): RankingFilters {
+  return {
+    source: "personal",
+    genres: [],
+    genreMode: "all",
+    status: "",
+    format: "",
+    yearFrom: "",
+    yearTo: "",
+    provider: "",
+  };
+}
+
+function formatScore(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  return value.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+}
+
+function extractErrorMessage(error: unknown): string | null {
+  if (error && typeof error === "object") {
+    const candidate = error as { error?: { message?: unknown } };
+    if (typeof candidate.error?.message === "string") return candidate.error.message;
+  }
+  return null;
+}
+
+function buildQuery(filters: RankingFilters) {
+  const yearFrom = filters.yearFrom.trim() ? Number(filters.yearFrom) : undefined;
+  const yearTo = filters.yearTo.trim() ? Number(filters.yearTo) : undefined;
+  return {
+    source: filters.source,
+    genres: filters.genres.length > 0 ? filters.genres.join(",") : undefined,
+    genreMode: filters.genreMode,
+    status: filters.status || undefined,
+    format: filters.format || undefined,
+    yearFrom,
+    yearTo,
+    provider:
+      filters.source === "external" && filters.provider.trim()
+        ? filters.provider.trim()
+        : undefined,
+    limit: 20,
+  };
+}
+
+function validateFilters(filters: RankingFilters): string | null {
+  for (const [raw, label] of [
+    [filters.yearFrom, "yearFrom"],
+    [filters.yearTo, "yearTo"],
+  ] as const) {
+    if (raw.trim()) {
+      const value = Number(raw);
+      if (!Number.isInteger(value) || value < 1900 || value > 2100) {
+        return `${label} deve essere un anno tra 1900 e 2100.`;
+      }
+    }
+  }
+  if (
+    filters.yearFrom.trim() &&
+    filters.yearTo.trim() &&
+    Number(filters.yearFrom) > Number(filters.yearTo)
+  ) {
+    return "L'anno iniziale non può essere maggiore dell'anno finale.";
+  }
+  return null;
+}
 
 export default function RankingsPage() {
-  return <ComingSoon title="Ranking" />;
+  const router = useRouter();
+  const [draft, setDraft] = useState<RankingFilters>(() => defaultFilters());
+  const [applied, setApplied] = useState<RankingFilters>(() => defaultFilters());
+  const [genres, setGenres] = useState<GenreOut[]>([]);
+  const [data, setData] = useState<RankingResponse | null>(null);
+  const [items, setItems] = useState<RankingItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .GET("/api/v1/anime/genres")
+      .then(({ data: genreData }) => {
+        if (active && genreData) setGenres(genreData);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const query = buildQuery(applied);
+    api
+      .GET("/api/v1/rankings", {
+        params: {
+          query: {
+            source: query.source,
+            genres: query.genres,
+            genreMode: query.genreMode,
+            status: query.status,
+            format: query.format,
+            yearFrom: query.yearFrom,
+            yearTo: query.yearTo,
+            provider: query.provider,
+            limit: query.limit,
+          },
+        },
+      })
+      .then(({ data: payload, response, error: apiError }) => {
+        if (!active) return;
+        if (response.status === 200 && payload) {
+          setData(payload);
+          setItems(payload.items);
+          setError(null);
+        } else if (response.status === 401) {
+          router.replace("/login");
+          return;
+        } else if (response.status === 429) {
+          setError("Troppe richieste: attendi qualche secondo e riprova.");
+        } else if (response.status === 400 || response.status === 422) {
+          setError(
+            extractErrorMessage(apiError) ?? "Filtri non validi: controlla i valori inseriti.",
+          );
+        } else {
+          setError("Impossibile caricare il ranking. Riprova.");
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setError("Impossibile contattare il server. Riprova.");
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applied, reloadKey, router]);
+
+  function updateDraft<K extends keyof RankingFilters>(key: K, value: RankingFilters[K]) {
+    setDraft((previous) => ({ ...previous, [key]: value }));
+  }
+
+  function toggleGenre(slug: string, checked: boolean) {
+    setDraft((previous) => ({
+      ...previous,
+      genres: checked
+        ? [...new Set([...previous.genres, slug])]
+        : previous.genres.filter((item) => item !== slug),
+    }));
+  }
+
+  function applyFilters(next: RankingFilters) {
+    const message = validateFilters(next);
+    if (message) {
+      setFormError(message);
+      return;
+    }
+    setFormError(null);
+    setError(null);
+    setLoading(true);
+    setData(null);
+    setItems([]);
+    setApplied({ ...next });
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    applyFilters(draft);
+  }
+
+  function handleReset() {
+    const defaults = defaultFilters();
+    setDraft(defaults);
+    setFormError(null);
+    setError(null);
+    setLoading(true);
+    setData(null);
+    setItems([]);
+    setApplied({ ...defaults });
+  }
+
+  async function loadMore() {
+    if (!data?.nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const query = buildQuery(applied);
+      const { data: payload, response } = await api.GET("/api/v1/rankings", {
+        params: {
+          query: {
+            source: query.source,
+            genres: query.genres,
+            genreMode: query.genreMode,
+            status: query.status,
+            format: query.format,
+            yearFrom: query.yearFrom,
+            yearTo: query.yearTo,
+            provider: query.provider,
+            limit: query.limit,
+            cursor: data.nextCursor,
+          },
+        },
+      });
+      if (response.status === 200 && payload) {
+        setData(payload);
+        setItems((previous) => [...previous, ...payload.items]);
+      } else if (response.status === 429) {
+        setError("Troppe richieste: attendi qualche secondo e riprova.");
+      } else {
+        setError("Impossibile caricare altri risultati. Riprova.");
+      }
+    } catch {
+      setError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  const isExternal = applied.source === "external";
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-medium uppercase tracking-[0.18em] text-accent-strong">Classifiche</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">Ranking</h1>
+          <p className="mt-1.5 text-sm text-muted">
+            Classifiche personali o basate sui voti esterni presenti nel catalogo, generali o filtrate per genere.
+          </p>
+        </div>
+      </header>
+
+      <section aria-label="Filtri ranking" className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label htmlFor="rank-source" className={labelClass}>
+                Sorgente
+              </label>
+              <select
+                id="rank-source"
+                value={draft.source}
+                onChange={(event) => updateDraft("source", event.target.value as SourceValue)}
+                className={inputClass}
+              >
+                <option value="personal">Personale (i miei voti)</option>
+                <option value="external">Esterna (snapshot nel catalogo locale)</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="rank-genre-mode" className={labelClass}>
+                Combinazione generi
+              </label>
+              <select
+                id="rank-genre-mode"
+                value={draft.genreMode}
+                onChange={(event) => updateDraft("genreMode", event.target.value as GenreMode)}
+                className={inputClass}
+              >
+                <option value="all">Tutti i generi selezionati (AND)</option>
+                <option value="any">Almeno un genere (OR)</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="rank-status" className={labelClass}>
+                Stato personale
+              </label>
+              <select
+                id="rank-status"
+                value={draft.status}
+                onChange={(event) => updateDraft("status", event.target.value as StatusValue)}
+                className={inputClass}
+              >
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value || "all"} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="rank-format" className={labelClass}>
+                Formato
+              </label>
+              <select
+                id="rank-format"
+                value={draft.format}
+                onChange={(event) => updateDraft("format", event.target.value as FormatValue)}
+                className={inputClass}
+              >
+                {FORMAT_OPTIONS.map((option) => (
+                  <option key={option.value || "all"} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="rank-year-from" className={labelClass}>
+                Anno da
+              </label>
+              <input
+                id="rank-year-from"
+                type="number"
+                min={1900}
+                max={2100}
+                step={1}
+                placeholder="es. 2020"
+                value={draft.yearFrom}
+                onChange={(event) => updateDraft("yearFrom", event.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="rank-year-to" className={labelClass}>
+                Anno a
+              </label>
+              <input
+                id="rank-year-to"
+                type="number"
+                min={1900}
+                max={2100}
+                step={1}
+                placeholder="es. 2026"
+                value={draft.yearTo}
+                onChange={(event) => updateDraft("yearTo", event.target.value)}
+                className={inputClass}
+              />
+            </div>
+            {draft.source === "external" ? (
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label htmlFor="rank-provider" className={labelClass}>
+                  Provider esterno (opzionale)
+                </label>
+                <input
+                  id="rank-provider"
+                  type="text"
+                  maxLength={50}
+                  placeholder="es. fake, mal…"
+                  value={draft.provider}
+                  onChange={(event) => updateDraft("provider", event.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          <fieldset>
+            <legend className={labelClass}>Generi</legend>
+            <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto rounded-xl border border-border bg-background/40 p-3">
+              {genres.map((genre) => {
+                const checked = draft.genres.includes(genre.slug);
+                return (
+                  <label
+                    key={genre.slug}
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
+                      checked
+                        ? "border-accent bg-accent/15 text-accent-strong"
+                        : "border-border text-muted hover:border-accent/60 hover:text-foreground"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(event) => toggleGenre(genre.slug, event.target.checked)}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                    {genre.displayName}
+                  </label>
+                );
+              })}
+              {genres.length === 0 ? <p className="text-sm text-muted">Nessun genere disponibile.</p> : null}
+            </div>
+          </fieldset>
+
+          {formError ? (
+            <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-100">
+              {formError}
+            </p>
+          ) : null}
+
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={loading}>
+              {loading ? "Calcolo…" : "Mostra ranking"}
+            </Button>
+            <Button type="button" variant="ghost" onClick={handleReset} disabled={loading}>
+              Azzera filtri
+            </Button>
+          </div>
+        </form>
+      </section>
+
+      {error ? (
+        <div role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-100">
+          {error}
+          <button
+            type="button"
+            className="ml-3 underline underline-offset-4"
+            onClick={() => {
+              setLoading(true);
+              setError(null);
+              setItems([]);
+              setData(null);
+              setReloadKey((key) => key + 1);
+            }}
+          >
+            Riprova
+          </button>
+        </div>
+      ) : null}
+
+      {loading ? (
+        <div className="space-y-3" aria-busy="true">
+          {[0, 1, 2, 3].map((item) => (
+            <div key={item} className="h-20 animate-pulse rounded-2xl border border-border bg-surface" />
+          ))}
+          <p role="status" className="text-sm text-muted">
+            Calcolo del ranking in corso…
+          </p>
+        </div>
+      ) : data ? (
+        <section aria-labelledby="titolo-risultati-ranking" className="space-y-4">
+          <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="titolo-risultati-ranking" className="text-lg font-semibold">
+                {data.source === "personal" ? "Ranking personale" : "Ranking esterno"}
+              </h2>
+              <p className="text-sm text-muted">
+                {data.total} {data.total === 1 ? "risultato" : "risultati"} · scala {data.scoreScale.min}–{data.scoreScale.max}
+              </p>
+            </div>
+            <p className="text-xs leading-5 text-muted">
+              Ambito: <code className="rounded bg-background/60 px-1.5 py-0.5">{data.scope}</code>
+              {isExternal
+                ? " — calcolato sugli snapshot di voti esterni già presenti nel catalogo locale, non sull'intero catalogo del provider."
+                : " — calcolato sui titoli della tua libreria con un voto personale, dopo i filtri selezionati."}
+            </p>
+          </div>
+
+          {items.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border bg-surface p-6">
+              <p className="font-medium">Nessun titolo corrisponde ai filtri selezionati.</p>
+              <p className="mt-1 text-sm text-muted">
+                {data.source === "personal"
+                  ? "Prova ad allargare i filtri o a valutare nuovi titoli dalla tua libreria."
+                  : "Potrebbero non esserci ancora voti esterni nel catalogo per questi filtri, oppure il provider non è configurato."}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" onClick={handleReset}>
+                  Azzera filtri
+                </Button>
+                <Link
+                  href="/explore"
+                  className="inline-flex h-8 items-center rounded-lg border border-border bg-surface-strong px-3 text-sm font-medium hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong"
+                >
+                  Vai a Esplora
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <ol className="space-y-2.5">
+              {items.map((item) => {
+                const score = isExternal ? item.externalScore : item.personalScore;
+                return (
+                  <li
+                    key={`${item.animeId}-${item.rank}`}
+                    className="rounded-2xl border border-border bg-surface p-4"
+                  >
+                    <div className="flex items-center gap-3 sm:gap-4">
+                      <span
+                        aria-label={`Posizione ${item.rank}`}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-strong text-sm font-semibold tabular-nums text-accent-strong"
+                      >
+                        {item.rank}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={`/anime/${item.animeId}`}
+                          className="block truncate text-base font-semibold hover:text-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong"
+                        >
+                          {item.title}
+                        </Link>
+                        {item.titleOriginal ? (
+                          <p className="truncate text-sm text-muted">{item.titleOriginal}</p>
+                        ) : null}
+                        <p className="mt-1 text-xs text-muted">
+                          {[
+                            FORMAT_LABELS[item.format] ?? item.format,
+                            item.startDate ? item.startDate.slice(0, 4) : null,
+                            isExternal && item.externalProvider ? `Fonte: ${item.externalProvider}` : null,
+                            isExternal && item.externalVoteCount != null
+                              ? `${item.externalVoteCount.toLocaleString("it-IT")} voti`
+                              : null,
+                            isExternal && item.personalScore != null
+                              ? `Il tuo voto: ${formatScore(item.personalScore)}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-2xl font-semibold tabular-nums text-accent-strong">
+                          {formatScore(score)}
+                        </p>
+                        <p className="text-xs text-muted">{isExternal ? "Voto esterno" : "Voto personale"}</p>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+
+          {data.nextCursor ? (
+            <div className="flex justify-center">
+              <Button variant="secondary" onClick={() => void loadMore()} disabled={loadingMore}>
+                {loadingMore ? "Caricamento…" : "Carica altri risultati"}
+              </Button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+    </div>
+  );
 }
