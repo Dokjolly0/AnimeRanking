@@ -1,63 +1,93 @@
 # Frontend — sviluppo e test
 
-Il frontend AnimeRank è un'app **Next.js 16** (App Router) in TypeScript, con Tailwind CSS 4 e componenti in stile shadcn/ui sotto `src/components/ui/`. È responsabile solo della presentazione: non accede al database, non contiene logica di dominio né autorizzazione e chiamerà l'API Django.
+Il frontend AnimeRank è un'app **Next.js 16** (App Router) in TypeScript, con Tailwind CSS 4 e componenti in stile shadcn/ui sotto `src/components/ui/`. È responsabile solo della presentazione: non accede al database, non contiene logica di dominio né autorizzazione e chiama solo l'API Django.
 
-## Requisiti
+## Requisiti e comandi
 
 - Node.js 24 (LTS compatibile con Next.js 16)
 - pnpm 10
-
-## Setup e comandi
+- Backend Django avviato su `http://localhost:8000` per lo sviluppo locale
 
 ```powershell
 cd frontend
 pnpm install --frozen-lockfile
-pnpm dev        # sviluppo su http://localhost:3000
+pnpm dev        # http://localhost:3000
 pnpm lint       # ESLint
 pnpm typecheck  # TypeScript strict, nessun emit
-pnpm build      # build produzione
+pnpm build      # build produzione (standalone)
+pnpm check:api  # verifica che schema.d.ts sia allineato a backend/openapi.json
 ```
+
+Generazione tipi API: `pnpm generate:api` (vedi [`contract.md`](contract.md)).
+
+## Avvio locale con backend
+
+```powershell
+# Terminale 1 — backend
+cd backend
+.\.venv\Scripts\Activate.ps1
+python manage.py migrate
+python manage.py bootstrap_admin --username owner --email owner@example.com
+python manage.py runserver 8000
+
+# Terminale 2 — frontend
+cd frontend
+pnpm dev
+```
+
+Aprire `http://localhost:3000`: le pagine applicative reindirizzano a `/login` senza sessione. In sviluppo il browser chiama `/api/*` su Next (`:3000`) e `next.config.ts` inoltra la richiesta a Django (`INTERNAL_API_URL`, default `http://localhost:8000`). `config/settings/local.py` include `http://localhost:3000` e `http://127.0.0.1:3000` in `CSRF_TRUSTED_ORIGINS` così cookie e CSRF restano same-origin pur con il rewrite. In produzione Caddy instrada `/api/*`, `/admin/*`, `/static/*` direttamente a Django e tutto il resto a Next.
 
 ## Struttura attuale
 
 ```text
-frontend/
-  src/
-    app/
-      layout.tsx     # lang="it", metadata, viewport
-      page.tsx       # landing pubblica AnimeRank (v0.1 in costruzione)
-      globals.css    # token tema scuro predefinito, focus, reduced motion
-    components/ui/
-      button.tsx     # primo componente base in stile shadcn/ui
-    lib/
-      utils.ts       # cn(): clsx + tailwind-merge
+frontend/src/
+  app/
+    layout.tsx              # lang="it", metadata, viewport, tema
+    globals.css             # token tema scuro, focus, reduced motion
+    login/page.tsx          # login + verifica MFA (credenziali → codice TOTP/recupero)
+    (app)/
+      layout.tsx            # AppShell: guardia sessione, navigazione, logout
+      page.tsx              # Dashboard collegata a GET /api/v1/dashboard (+1 episodio)
+      explore/page.tsx      # segnaposto (task catalogo/quick-add)
+      library/page.tsx      # segnaposto (task liste/tracking)
+      rankings/page.tsx     # segnaposto (task ranking)
+      settings/page.tsx     # segnaposto (task impostazioni/export/MFA)
+    healthz/route.ts        # health check minimale per Compose
+  components/
+    app-shell.tsx           # layout applicativo, nav, utente, "Esci"
+    coming-soon.tsx         # segnaposto sezioni
+    ui/button.tsx           # componente base + buttonVariants (cva)
+  lib/
+    api/client.ts           # client openapi-fetch tipizzato (schema generato)
+    api/auth.ts             # helper CSRF, login, 2FA, logout, logout-all (allauth headless)
+    api/schema.d.ts         # generato da backend/openapi.json — non modificare a mano
+    utils.ts                # cn(): clsx + tailwind-merge
 ```
+
+## Autenticazione lato frontend
+
+- `src/lib/api/auth.ts` incapsula gli endpoint `django-allauth` headless (`/api/v1/auth/browser/v1/...`) e CSRF/logout mappando le risposte in esiti tipizzati (`ok`, `mfa_required`, `error` con messaggio italiano; gestione `429` e `Retry-After`).
+- Flusso login: `loginWithPassword` → se `200` con `meta.is_authenticated` accesso riuscito; se `401` con flow pendente `mfa_authenticate` la pagina mostra il campo codice e chiama `verifyMfaCode`; errori mostrati in `role="alert"`. Dopo il login si torna a `/` o al `next` interno validato (niente open redirect).
+- `AppShell` verifica `GET /api/v1/me` a ogni cambio rotta: `401` → redirect a `/login?next=...`; `200` → mostra navigazione, nome/ruolo derivato e pulsante "Esci" (`logoutClose current`, poi `/login`). Un errore di rete mostra stato con "Riprova".
+- Le mutazioni del client usano `getCsrfToken()` (`GET /api/v1/auth/csrf`) e header `X-CSRFToken`; i cookie di sessione sono HttpOnly e gestiti dal browser (same-origin). La dashboard invia `POST /api/v1/library/{id}/progress` con `Idempotency-Key: crypto.randomUUID()`.
+- La pagina `/login` reindirizza subito a `/` se esiste già una sessione valida; la registrazione pubblica non è presente (chiusa lato backend).
+
+## Dashboard (`(app)/page.tsx`)
+
+Collegata a `GET /api/v1/dashboard` (tipi generati): stato di caricamento con skeleton e `role="status"`, errore con pulsante "Riprova", riepilogo conteggi (in visione, completati, da guardare, voto medio), lista "In visione" con pulsante `+1 episodio` per riga, "Prossimi dalla watchlist" per priorità, card "Il tuo genere preferito" con top 5 (o messaggio se meno di 3 titoli valutati), collegamenti a Esplora/Impostazioni. Nessun dato è calcolato lato frontend.
 
 ## Convenzioni UI
 
-- Tema scuro di default: sfondo blu antracite, superfici grigio-blu, accento lavanda, verde per stato completato (token in `globals.css`).
-- Testi in italiano; attributi `lang="it"` e label accessibili.
-- Focus visibile con `:focus-visible`; rispetto di `prefers-reduced-motion`; nessuna informazione veicolata dal solo colore.
-- La landing attuale è un segnaposto pubblico: le pagine applicative (login, dashboard, esplora, library, ranking, impostazioni) arriveranno con i rispettivi task e chiameranno solo l'API Django.
-- Il client API sarà generato da OpenAPI; non scrivere tipi di risposta a mano quando il contratto sarà disponibile.
+- Tema scuro di default (token `--background`, `--surface`, `--surface-strong`, `--border`, `--foreground`, `--muted`, `--accent`, `--accent-strong`, `--success` in `globals.css`); testi in italiano, `lang="it"`.
+- Focus visibile (`:focus-visible`), `aria-current="page"` sulla voce attiva, `role="alert"`/`role="status"` per errori e caricamenti, label esplicite, target mobile ≥ 44 px, rispetto di `prefers-reduced-motion`.
+- Layout responsive: sidebar su desktop (`lg:`), navigazione orizzontale scrollabile su mobile; contenuto in `<main id="contenuto">`.
+- Nessuna telemetria o font di terze parti: stack di font di sistema.
 
-## Client API e contratto OpenAPI
+## Test e verifiche
 
-I tipi sono generati da `backend/openapi.json` in `src/lib/api/schema.d.ts` e usati con `openapi-fetch` (`src/lib/api/client.ts`). Comandi: `pnpm generate:api`, `pnpm check:api` (drift check). Dettagli in [`contract.md`](contract.md). In sviluppo `next.config.ts` inoltra `/api/:path*` a Django (`INTERNAL_API_URL`, default `http://localhost:8000`); in produzione Caddy instrada `/api/*` direttamente a Django.
-
-## Test eseguiti in questo task
-
-Non essendoci ancora comportamento interattivo né collegamento all'API, la verifica del task è composta da:
-
-```powershell
-pnpm lint
-pnpm typecheck
-pnpm build
-```
-
-I test end-to-end Playwright verranno introdotti con il flusso di login (M1) e faranno parte di `frontend/e2e/`.
+In questo task non sono ancora presenti test Playwright: la verifica è composta da `pnpm lint`, `pnpm typecheck` e `pnpm build` (tutte verdi) e dal controllo del contratto `pnpm check:api`. I test end-to-end del flusso login/MFA/dashboard verranno introdotti insieme alla configurazione Playwright e all'ambiente Django di test.
 
 ## Note
 
-- `next.config.ts` mantiene la configurazione Tailwind/Turbopack generata da `create-next-app`. Le esigenze di rendering dinamico per dati privati saranno riviste quando arriveranno le pagine autenticate.
-- Non sono presenti telemetria o font di terze parti: il layout usa uno stack di font di sistema.
+- `next.config.ts`: `output: "standalone"`, `cacheComponents: true`, rewrite `/api/:path*` → `INTERNAL_API_URL`. Le pagine attuali sono Client Components e non espongono dati privati in payload statici: l'accesso ai dati avviene solo dopo la verifica di sessione nell'AppShell.
+- Evitare `window.location` per la navigazione interna (regola ESLint di Next); usare `useRouter`.

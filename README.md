@@ -59,13 +59,16 @@ Per creare il primo Super Admin: `python manage.py bootstrap_admin --username ow
 
 ## Avvio rapido frontend
 
+Con backend Django avviato su `http://localhost:8000`:
+
 ```powershell
 cd frontend
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Verifiche: `pnpm lint`, `pnpm typecheck`, `pnpm build`.
+Aprire `http://localhost:3000` (redirect a `/login` senza sessione; Next inoltra `/api/*` a Django in sviluppo).
+Verifiche: `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm check:api`.
 
 ## Test di repository
 
