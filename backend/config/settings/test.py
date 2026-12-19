@@ -18,3 +18,7 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 
 # Provider esterno mai attivo nei test di base: si usano adapter fittizi/manuali.
 CATALOG_PROVIDER = "manual"
+
+# La suite effettua molti login ravvicinati dallo stesso IP di test: i limiti
+# di frequenza di django-allauth sono verificati in test dedicati, non qui.
+ACCOUNT_RATE_LIMITS = False
