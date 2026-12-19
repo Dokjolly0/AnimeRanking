@@ -1,6 +1,6 @@
 # Backend — sviluppo e test
 
-Backend: Python + Django (LTS corrente verificata: 5.2.x), API REST Django Ninja, PostgreSQL in produzione/staging. In sviluppo locale senza `DATABASE_URL` viene usato SQLite come fallback; i test unitari usano SQLite in memoria, mentre i test di integrazione PostgreSQL saranno eseguiti con il servizio Compose/CI quando disponibile.
+Backend: Python + Django (LTS corrente verificata: 5.2.x), API REST Django Ninja, PostgreSQL in produzione/staging. In sviluppo locale senza `DATABASE_URL` viene usato SQLite come fallback; i test unitari usano SQLite in memoria. I test su PostgreSQL reale (inclusi i test di concorrenza con lock di riga) si eseguono con `--ds=config.settings.test_postgres` e `TEST_DATABASE_URL`, in locale con un container `postgres:17-alpine` o in CI: dettagli in [`ci.md`](ci.md).
 
 ## Requisiti
 
@@ -47,7 +47,9 @@ backend/
 ## Impostazioni
 
 - `config.settings.local` — default di `manage.py`, `DEBUG=True`, host locali.
-- `config.settings.test` — usato da pytest: SQLite in memoria, hashing veloce, email in memoria, provider manuale.
+- `config.settings.test` — usato da pytest: SQLite in memoria, hashing veloce, email in memoria, provider manuale, rate limit alti.
+- `config.settings.test_postgres` — eredita da `test` e usa `TEST_DATABASE_URL` per girare l'intera suite su PostgreSQL reale (usato dal job `backend` di CI; vedi [`ci.md`](ci.md)).
+- `config.settings.e2e` — usato da Playwright: SQLite dedicato ricreato a ogni run, `DummyCache`, rate limit alti, `seed_e2e` (vedi [`e2e.md`](e2e.md)).
 - `config.settings.prod` — richiede `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `APP_BASE_URL`, `DATABASE_URL`; fallisce subito se mancano. Cookie `__Host-`, HSTS, redirect HTTPS dietro Caddy, Argon2.
 
 Variabili lette da `base.py`: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL`, `APP_BASE_URL`, `CATALOG_PROVIDER`, `REGISTRATION_MODE`, `LOG_LEVEL`. Per il bootstrap: `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (solo automazione/test; in produzione preferire il prompt interattivo).

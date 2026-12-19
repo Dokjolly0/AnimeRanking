@@ -41,6 +41,7 @@ anime-rank/
 - [`docs/development/rate-limiting.md`](docs/development/rate-limiting.md) — lockout login con django-axes, throttle DB-backed, 429 e cleanup
 - [`docs/development/contract.md`](docs/development/contract.md) — contratto OpenAPI versionato, export schema e client TypeScript generato
 - [`docs/development/e2e.md`](docs/development/e2e.md) — test end-to-end Playwright (backend + frontend reali, MFA, export, mobile 360 px)
+- [`docs/development/ci.md`](docs/development/ci.md) — GitHub Actions, test backend su PostgreSQL reale e test di concorrenza
 - [`docs/operations/backup.md`](docs/operations/backup.md) — backup PostgreSQL cifrato, gestione chiave, restore-check su database isolato
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend
 - [`docs/development/deployment.md`](docs/development/deployment.md) — Docker Compose, Caddy, variabili d'ambiente e avvio

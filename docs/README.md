@@ -5,7 +5,7 @@ Questa cartella raccoglie la documentazione operativa e le decisioni architettur
 ## Struttura
 
 - [`adr/`](adr/README.md) — Architecture Decision Records: decisioni accettate, proposte e sostituzioni.
-- `development/` — guide di sviluppo, test e convenzioni (aggiunte progressivamente con i task).
+- `development/` — guide di sviluppo, test e convenzioni: backend, frontend, auth, ruoli, catalogo, provider, library, ranking, export, dashboard/stats, rate limiting, contratto OpenAPI, E2E Playwright (`e2e.md`), integrazione continua e PostgreSQL reale (`ci.md`), deployment.
 - `operations/` — procedure operative: [`backup.md`](operations/backup.md) (backup cifrato, chiave separata, restore-check su DB isolato).
 
 ## Processo ADR

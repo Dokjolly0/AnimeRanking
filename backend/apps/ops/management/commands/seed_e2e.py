@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from allauth.account.models import EmailAddress
@@ -22,11 +22,14 @@ OWNER_USERNAME = "e2e_owner"
 OWNER_PASSWORD = "E2E-Owner-Password-2026!"
 VIEWER_USERNAME = "e2e_viewer"
 VIEWER_PASSWORD = "E2E-Viewer-Password-2026!"
-FIXED_FETCHED_AT = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
+FIXED_FETCHED_AT = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
 
 
 class Command(BaseCommand):
-    help = "Crea utenti e catalogo dimostrativi per gli E2E Playwright (solo DJANGO_SETTINGS_MODULE e2e)."
+    help = (
+        "Crea utenti e catalogo dimostrativi per gli E2E Playwright "
+        "(solo DJANGO_SETTINGS_MODULE e2e)."
+    )
 
     def handle(self, *args, **options) -> None:
         settings_module = os.environ.get("DJANGO_SETTINGS_MODULE", "")
