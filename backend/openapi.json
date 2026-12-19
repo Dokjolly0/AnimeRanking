@@ -2138,6 +2138,41 @@
           "library"
         ]
       },
+      "get": {
+        "operationId": "api_library_get_library_entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackingOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Library Entry",
+        "tags": [
+          "library"
+        ]
+      },
       "patch": {
         "operationId": "api_library_patch_library_entry",
         "parameters": [

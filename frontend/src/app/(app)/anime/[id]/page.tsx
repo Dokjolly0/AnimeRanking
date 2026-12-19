@@ -1,10 +1,760 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
-import { ComingSoon } from "@/components/coming-soon";
+import { Button } from "@/components/ui/button";
+import { getCsrfToken } from "@/lib/api/auth";
+import { api, type components } from "@/lib/api/client";
+
+type AnimeDetail = components["schemas"]["AnimeDetail"];
+type TrackingOut = components["schemas"]["TrackingOut"];
+type LibraryUpdateRequest = components["schemas"]["LibraryUpdateRequest"];
+type AnimeStatus = components["schemas"]["Status"];
+type Priority = components["schemas"]["Priority"];
+
+const inputClass =
+  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong";
+const labelClass = "mb-1.5 block text-sm font-medium text-foreground";
+
+const STATUS_OPTIONS: Array<{ value: AnimeStatus; label: string }> = [
+  { value: "PLANNING", label: "Da guardare" },
+  { value: "WATCHING", label: "In visione" },
+  { value: "COMPLETED", label: "Completato" },
+  { value: "PAUSED", label: "In pausa" },
+  { value: "DROPPED", label: "Abbandonato" },
+];
+
+const PRIORITY_OPTIONS: Array<{ value: Priority; label: string }> = [
+  { value: "LOW", label: "Bassa" },
+  { value: "NORMAL", label: "Normale" },
+  { value: "HIGH", label: "Alta" },
+];
+
+const FORMAT_LABELS: Record<string, string> = {
+  TV: "TV",
+  MOVIE: "Film",
+  OVA: "OVA",
+  ONA: "ONA",
+  SPECIAL: "Special",
+  OTHER: "Altro",
+  UNKNOWN: "Sconosciuto",
+};
+
+const RELEASE_STATUS_LABELS: Record<string, string> = {
+  AIRING: "In corso",
+  FINISHED: "Concluso",
+  ANNOUNCED: "Annunciato",
+  OTHER: "Altro",
+  UNKNOWN: "Sconosciuto",
+};
+
+function formatScore(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  return value.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+}
+
+function formatDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("it-IT");
+}
+
+function extractErrorMessage(error: unknown): string | null {
+  if (error && typeof error === "object") {
+    const candidate = error as { error?: { message?: unknown } };
+    if (typeof candidate.error?.message === "string") return candidate.error.message;
+  }
+  return null;
+}
 
 export default function AnimeDetailPage() {
   const params = useParams<{ id: string }>();
-  return <ComingSoon title={`Scheda anime #${params.id}`} />;
+  const router = useRouter();
+  const animeId = Number(params.id);
+  const validId = Number.isInteger(animeId) && animeId > 0;
+
+  const [anime, setAnime] = useState<AnimeDetail | null>(null);
+  const [entry, setEntry] = useState<TrackingOut | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const [voteDraft, setVoteDraft] = useState("");
+  const [noteDraft, setNoteDraft] = useState("");
+  const [startedDraft, setStartedDraft] = useState("");
+  const [completedDraft, setCompletedDraft] = useState("");
+  const [progressDraft, setProgressDraft] = useState("");
+
+  function applyDrafts(next: TrackingOut | null) {
+    setVoteDraft(next?.score === null || next?.score === undefined ? "" : String(next.score));
+    setNoteDraft(next?.privateNote ?? "");
+    setStartedDraft(next?.startedOn ?? "");
+    setCompletedDraft(next?.completedOn ?? "");
+    setProgressDraft(next ? String(next.progress) : "");
+  }
+
+  function applyEntry(next: TrackingOut | null) {
+    setEntry(next);
+    applyDrafts(next);
+    setConfirmDelete(false);
+  }
+
+  useEffect(() => {
+    if (!validId) return;
+    let active = true;
+    Promise.all([
+      api.GET("/api/v1/anime/{anime_id}", { params: { path: { anime_id: animeId } } }),
+      api.GET("/api/v1/library/{anime_id}", { params: { path: { anime_id: animeId } } }),
+    ])
+      .then(([animeResult, libraryResult]) => {
+        if (!active) return;
+        if (
+          animeResult.response.status === 401 ||
+          libraryResult.response.status === 401
+        ) {
+          router.replace("/login");
+          return;
+        }
+        if (animeResult.response.status === 404) {
+          setNotFound(true);
+          setLoading(false);
+          return;
+        }
+        if (animeResult.response.status !== 200 || !animeResult.data) {
+          setLoadError("Impossibile caricare la scheda anime. Riprova.");
+          setLoading(false);
+          return;
+        }
+        setAnime(animeResult.data);
+        const libraryEntry =
+          libraryResult.response.status === 200 && libraryResult.data
+            ? libraryResult.data
+            : null;
+        setEntry(libraryEntry);
+        applyDrafts(libraryEntry);
+        setNotFound(false);
+        setLoadError(null);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLoadError("Impossibile contattare il server. Riprova.");
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [animeId, reloadKey, router, validId]);
+
+  function mapFailure(status: number, apiError: unknown, fallback: string): string {
+    if (status === 409) {
+      return "Il titolo è stato aggiornato in un'altra scheda: ricarica la pagina per applicare le modifiche.";
+    }
+    if (status === 429) return "Troppe richieste: attendi qualche secondo e riprova.";
+    if (status === 403) return "Permesso negato.";
+    if (status === 400) return extractErrorMessage(apiError) ?? fallback;
+    if (status === 422) return "Controlla i dati inseriti e riprova.";
+    return fallback;
+  }
+
+  async function handleAddToLibrary() {
+    setSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const { data, response, error } = await api.PUT("/api/v1/library/{anime_id}", {
+        params: { path: { anime_id: animeId } },
+        body: {
+          status: "PLANNING",
+          progress: 0,
+          favorite: false,
+          priority: "NORMAL",
+          privateNote: "",
+        },
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if ((response.status === 200 || response.status === 201) && data) {
+        applyEntry(data);
+        setNotice("Aggiunto alla watchlist come «Da guardare».");
+        return;
+      }
+      setActionError(mapFailure(response.status, error, "Impossibile aggiungere il titolo alla libreria."));
+    } catch {
+      setActionError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handlePatch(
+    updates: Omit<LibraryUpdateRequest, "version">,
+    successMessage: string,
+  ) {
+    if (!entry) return;
+    setSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const { data, response, error } = await api.PATCH("/api/v1/library/{anime_id}", {
+        params: { path: { anime_id: animeId } },
+        body: { ...updates, version: entry.version },
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if (response.status === 200 && data) {
+        applyEntry(data);
+        setNotice(successMessage);
+        return;
+      }
+      setActionError(mapFailure(response.status, error, "Operazione non riuscita."));
+    } catch {
+      setActionError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleIncrementProgress() {
+    if (!entry) return;
+    setSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const { data, response, error } = await api.POST(
+        "/api/v1/library/{anime_id}/progress",
+        {
+          params: { path: { anime_id: animeId } },
+          headers: {
+            "X-CSRFToken": csrfToken,
+            "Idempotency-Key": crypto.randomUUID(),
+          },
+        },
+      );
+      if (response.status === 200 && data) {
+        applyEntry(data);
+        setNotice("Progresso aggiornato.");
+        return;
+      }
+      setActionError(mapFailure(response.status, error, "Impossibile aggiornare il progresso."));
+    } catch {
+      setActionError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleSaveVote() {
+    const raw = voteDraft.trim();
+    if (!raw) {
+      setActionError("Inserisci un voto tra 1 e 10 (es. 8,5) oppure usa «Rimuovi voto».");
+      return;
+    }
+    if (!/^(10([.,]0+)?|[1-9]([.,][0-9])?)$/.test(raw)) {
+      setActionError("Voto non valido: usa un numero tra 1 e 10 con al massimo una cifra decimale (es. 8,5).");
+      return;
+    }
+    void handlePatch({ score: raw.replace(",", ".") }, "Voto personale salvato.");
+  }
+
+  function handleSaveProgress() {
+    const raw = progressDraft.trim();
+    const value = Number(raw);
+    if (!/^\d+$/.test(raw) || !Number.isInteger(value) || value < 0) {
+      setActionError("Il progresso deve essere un numero intero non negativo.");
+      return;
+    }
+    if (anime?.episodeCount != null && value > anime.episodeCount) {
+      setActionError(`Il progresso non può superare il totale noto di ${anime.episodeCount} episodi.`);
+      return;
+    }
+    void handlePatch({ progress: value }, "Progresso aggiornato.");
+  }
+
+  async function handleDelete() {
+    setSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const { response } = await api.DELETE("/api/v1/library/{anime_id}", {
+        params: { path: { anime_id: animeId } },
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if (response.status === 204 || response.status === 404) {
+        applyEntry(null);
+        setConfirmDelete(false);
+        setNotice("Rimosso dalla libreria.");
+        return;
+      }
+      setActionError("Impossibile rimuovere il titolo dalla libreria.");
+    } catch {
+      setActionError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!validId || notFound) {
+    return (
+      <div className="rounded-2xl border border-border bg-surface p-6">
+        <h1 className="text-xl font-semibold">Anime non trovato</h1>
+        <p className="mt-2 text-sm text-muted">Il titolo richiesto non esiste nel catalogo locale.</p>
+        <Link href="/explore" className="mt-4 inline-block text-sm text-accent-strong underline-offset-4 hover:underline">
+          Torna a Esplora
+        </Link>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-4" aria-busy="true">
+        <div className="h-8 w-64 animate-pulse rounded-lg bg-surface" />
+        <div className="h-40 animate-pulse rounded-2xl border border-border bg-surface" />
+        <div className="h-64 animate-pulse rounded-2xl border border-border bg-surface" />
+        <p role="status" className="text-sm text-muted">
+          Caricamento della scheda anime…
+        </p>
+      </div>
+    );
+  }
+
+  if (loadError || !anime) {
+    return (
+      <div className="rounded-2xl border border-border bg-surface p-6">
+        <h1 className="text-lg font-semibold">Scheda non disponibile</h1>
+        <p role="alert" className="mt-2 text-sm text-muted">
+          {loadError || "Errore imprevisto."}
+        </p>
+        <Button
+          className="mt-4"
+          onClick={() => {
+            setLoading(true);
+            setLoadError(null);
+            setReloadKey((key) => key + 1);
+          }}
+        >
+          Riprova
+        </Button>
+      </div>
+    );
+  }
+
+  const totalEpisodes = anime.episodeCount;
+  const progressPercent =
+    totalEpisodes && totalEpisodes > 0 && entry
+      ? Math.min(100, Math.round((entry.progress / totalEpisodes) * 100))
+      : null;
+  const externalRating = anime.externalRating ?? null;
+  const metaItems = [
+    FORMAT_LABELS[anime.format] ?? anime.format,
+    RELEASE_STATUS_LABELS[anime.releaseStatus] ?? anime.releaseStatus,
+    anime.startDate ? `Inizio ${anime.startDate}` : null,
+    anime.endDate ? `Fine ${anime.endDate}` : null,
+    totalEpisodes ? `${totalEpisodes} episodi` : null,
+    anime.durationMinutes ? `${anime.durationMinutes} min per episodio` : null,
+  ].filter(Boolean);
+
+  return (
+    <div className="space-y-6">
+      <Link
+        href="/explore"
+        className="inline-flex items-center gap-1 text-sm text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong"
+      >
+        ← Torna a Esplora
+      </Link>
+
+      {actionError ? (
+        <div role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-100">
+          {actionError}
+        </div>
+      ) : null}
+      {notice ? (
+        <div role="status" className="rounded-lg border border-emerald-400/40 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-100">
+          {notice}
+        </div>
+      ) : null}
+
+      <header className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-balance text-3xl font-semibold tracking-tight">{anime.titleDisplay}</h1>
+            {anime.titleOriginal ? <p className="mt-1 text-base text-muted">{anime.titleOriginal}</p> : null}
+          </div>
+          <span className="shrink-0 rounded-full border border-border bg-background/50 px-3 py-1 text-xs text-muted">
+            {anime.origin === "MANUAL" ? "Catalogo locale" : "Provider esterno"}
+          </span>
+        </div>
+
+        <p className="mt-3 text-sm text-muted">{metaItems.join(" · ")}</p>
+
+        {anime.genres.length > 0 ? (
+          <ul className="mt-4 flex flex-wrap gap-2" aria-label="Generi">
+            {anime.genres.map((genre) => (
+              <li key={genre.slug} className="rounded-full border border-border bg-background/50 px-3 py-1 text-xs text-muted">
+                {genre.displayName}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Sinossi</h2>
+            <p className="mt-2 whitespace-pre-line text-sm leading-7 text-foreground/90">
+              {anime.synopsis || "Sinossi non disponibile."}
+            </p>
+            {anime.titles.length > 1 ? (
+              <div className="mt-4">
+                <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">Titoli registrati</h3>
+                <ul className="mt-2 space-y-1 text-sm text-muted">
+                  {anime.titles.map((title, index) => (
+                    <li key={`${title.kind}-${title.title}-${index}`}>
+                      <span className="text-foreground/80">{title.title}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+
+          <aside aria-labelledby="titolo-voto-esterno" className="rounded-xl border border-border bg-background/40 p-4">
+            <h2 id="titolo-voto-esterno" className="text-sm font-semibold uppercase tracking-wide text-muted">
+              Voto community esterna
+            </h2>
+            {externalRating ? (
+              <div className="mt-3 space-y-1.5">
+                <p className="text-3xl font-semibold tabular-nums text-accent-strong">
+                  {formatScore(externalRating.score)}
+                  <span className="ml-1 text-sm font-normal text-muted">/ 10</span>
+                </p>
+                <p className="text-sm text-muted">
+                  Fonte: {externalRating.provider}
+                  {externalRating.voteCount != null
+                    ? ` · ${externalRating.voteCount.toLocaleString("it-IT")} voti`
+                    : ""}
+                </p>
+                <p className="text-xs text-muted">Aggiornato: {formatDate(externalRating.fetchedAt)}</p>
+                {externalRating.sourceUrl ? (
+                  <a
+                    href={externalRating.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-sm text-accent-strong underline-offset-4 hover:underline"
+                  >
+                    Vedi la fonte
+                  </a>
+                ) : null}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-muted">Non disponibile dalla fonte.</p>
+            )}
+          </aside>
+        </div>
+      </header>
+
+      <section aria-labelledby="titolo-libreria" className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="titolo-libreria" className="text-lg font-semibold">
+              La tua libreria
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Stato, progresso, voto personale, preferiti e note sono privati e appartengono solo al tuo account.
+            </p>
+          </div>
+          {entry ? (
+            <span className="rounded-full border border-border px-2.5 py-1 text-xs text-muted">
+              Versione {entry.version}
+            </span>
+          ) : null}
+        </div>
+
+        {!entry ? (
+          <div className="mt-5 rounded-xl border border-dashed border-border bg-background/40 p-5">
+            <p className="text-sm text-muted">Questo anime non è ancora nella tua libreria.</p>
+            <Button className="mt-4" onClick={() => void handleAddToLibrary()} disabled={saving}>
+              {saving ? "Aggiunta…" : "Aggiungi alla watchlist"}
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-5 grid gap-6 lg:grid-cols-2">
+            <div className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="library-status" className={labelClass}>
+                    Stato di visione
+                  </label>
+                  <select
+                    id="library-status"
+                    value={entry.status}
+                    disabled={saving}
+                    onChange={(event) =>
+                      void handlePatch({ status: event.target.value as AnimeStatus }, "Stato aggiornato.")
+                    }
+                    className={inputClass}
+                  >
+                    {STATUS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="library-priority" className={labelClass}>
+                    Priorità watchlist
+                  </label>
+                  <select
+                    id="library-priority"
+                    value={entry.priority}
+                    disabled={saving}
+                    onChange={(event) =>
+                      void handlePatch(
+                        { priority: event.target.value as Priority },
+                        "Priorità aggiornata.",
+                      )
+                    }
+                    className={inputClass}
+                  >
+                    {PRIORITY_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-background/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Progresso episodi</p>
+                    <p className="mt-0.5 text-2xl font-semibold tabular-nums">
+                      {entry.progress}
+                      <span className="text-base font-normal text-muted">/{totalEpisodes ?? "?"}</span>
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleIncrementProgress()}
+                    disabled={saving || (totalEpisodes != null && entry.progress >= totalEpisodes)}
+                  >
+                    +1 episodio
+                  </Button>
+                </div>
+                {progressPercent !== null ? (
+                  <div
+                    role="progressbar"
+                    aria-label="Progresso episodi"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progressPercent}
+                    className="mt-3 h-2 w-full overflow-hidden rounded-full bg-border"
+                  >
+                    <div className="h-full rounded-full bg-success" style={{ width: `${progressPercent}%` }} />
+                  </div>
+                ) : null}
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <div className="flex-1">
+                    <label htmlFor="library-progress" className={labelClass}>
+                      Imposta progresso manualmente
+                    </label>
+                    <input
+                      id="library-progress"
+                      type="number"
+                      min={0}
+                      max={totalEpisodes ?? undefined}
+                      step={1}
+                      value={progressDraft}
+                      onChange={(event) => setProgressDraft(event.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                  <Button variant="secondary" onClick={handleSaveProgress} disabled={saving}>
+                    Salva progresso
+                  </Button>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-background/40 p-4">
+                <p className="text-sm font-medium">Preferito</p>
+                <p className="mt-1 text-sm text-muted">
+                  {entry.favorite
+                    ? "Questo titolo è tra i tuoi preferiti."
+                    : "Non è ancora tra i tuoi preferiti."}
+                </p>
+                <Button
+                  className="mt-3"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    void handlePatch(
+                      { favorite: !entry.favorite },
+                      entry.favorite ? "Rimosso dai preferiti." : "Aggiunto ai preferiti.",
+                    )
+                  }
+                  disabled={saving}
+                >
+                  {entry.favorite ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti"}
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-5">
+              <div className="rounded-xl border border-border bg-background/40 p-4">
+                <label htmlFor="library-vote" className={labelClass}>
+                  Voto personale (1–10, facoltativo)
+                </label>
+                <p className="mb-2 text-sm text-muted" id="library-vote-help">
+                  {entry.score === null
+                    ? "Non valutato"
+                    : `Voto attuale: ${formatScore(entry.score)}`}
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    id="library-vote"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="es. 8,5"
+                    aria-describedby="library-vote-help"
+                    value={voteDraft}
+                    onChange={(event) => setVoteDraft(event.target.value)}
+                    className={inputClass}
+                  />
+                  <Button variant="secondary" onClick={handleSaveVote} disabled={saving}>
+                    Salva voto
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => void handlePatch({ score: null }, "Voto rimosso.")}
+                    disabled={saving || entry.score === null}
+                  >
+                    Rimuovi voto
+                  </Button>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-background/40 p-4">
+                <label htmlFor="library-note" className={labelClass}>
+                  Nota privata
+                </label>
+                <textarea
+                  id="library-note"
+                  rows={4}
+                  maxLength={5000}
+                  value={noteDraft}
+                  onChange={(event) => setNoteDraft(event.target.value)}
+                  className={inputClass}
+                  placeholder="Le tue impressioni, sempre private…"
+                />
+                <div className="mt-3 flex justify-end">
+                  <Button
+                    variant="secondary"
+                    onClick={() => void handlePatch({ privateNote: noteDraft }, "Nota salvata.")}
+                    disabled={saving}
+                  >
+                    Salva nota
+                  </Button>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-background/40 p-4">
+                <p className="text-sm font-medium">Date di visione</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="library-started" className={labelClass}>
+                      Inizio
+                    </label>
+                    <input
+                      id="library-started"
+                      type="date"
+                      value={startedDraft}
+                      onChange={(event) => setStartedDraft(event.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="library-completed" className={labelClass}>
+                      Fine
+                    </label>
+                    <input
+                      id="library-completed"
+                      type="date"
+                      value={completedDraft}
+                      onChange={(event) => setCompletedDraft(event.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+                <div className="mt-3 flex justify-end">
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      void handlePatch(
+                        {
+                          startedOn: startedDraft || null,
+                          completedOn: completedDraft || null,
+                        },
+                        "Date aggiornate.",
+                      )
+                    }
+                    disabled={saving}
+                  >
+                    Salva date
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {entry ? (
+          <div className="mt-6 border-t border-border pt-5">
+            {!confirmDelete ? (
+              <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)} disabled={saving}>
+                Rimuovi dalla libreria
+              </Button>
+            ) : (
+              <div className="rounded-xl border border-red-400/40 bg-red-950/30 p-4">
+                <p className="text-sm text-red-100">
+                  Rimuovere il titolo dalla libreria elimina anche voto, note, date e progresso di questo record.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleDelete()}
+                    disabled={saving}
+                  >
+                    {saving ? "Rimozione…" : "Confermi: rimuovi"}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setConfirmDelete(false)}
+                    disabled={saving}
+                  >
+                    Annulla
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </section>
+    </div>
+  );
 }

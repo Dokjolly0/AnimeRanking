@@ -49,7 +49,7 @@ frontend/src/
       layout.tsx            # AppShell: guardia sessione, navigazione, logout
       page.tsx              # Dashboard collegata a GET /api/v1/dashboard (+1 episodio)
       explore/page.tsx      # Esplora: ricerca paginata + aggiunta rapida anime mancante (proprietario)
-      anime/[id]/page.tsx   # scheda anime (segnaposto, prossimo task)
+      anime/[id]/page.tsx   # scheda anime: dettagli, voto esterno, gestione libreria completa
       library/page.tsx      # segnaposto (task liste/tracking)
       rankings/page.tsx     # segnaposto (task ranking)
       settings/page.tsx     # segnaposto (task impostazioni/export/MFA)
@@ -82,6 +82,20 @@ Collegata a `GET /api/v1/dashboard` (tipi generati): stato di caricamento con sk
 - **Ricerca:** form con input `type="search"` + pulsante "Cerca" (invio esplicito o Enter; nessuna richiesta per ogni tasto). Query < 2 caratteri → messaggio senza chiamata API; altrimenti `GET /api/v1/anime/search?q=&limit=20` tramite client generato. Risultati in griglia responsive con titolo, titolo originale, formato/anno/episodi, badge "Locale" per `origin=MANUAL`, chip generi, link alla scheda `/anime/{id}`. Stato vuoto con suggerimento; "Carica altri risultati" usa il `nextCursor` firmato; skeleton durante il caricamento; errori in `role="alert"`; `401` → `/login`.
 - **Aggiunta rapida (solo proprietario):** al mount `GET /api/v1/me`; se `roleLabel === "Super Admin"` compare il pulsante "Aggiungi anime mancante" (anche nello stato vuoto, con titolo precompilato dalla query) e vengono caricati i generi da `GET /api/v1/anime/genres`. Il form ha: titolo visualizzato (obbligatorio), titolo originale, titoli alternativi (uno per riga), formato, stato pubblicazione, data inizio, episodi, durata, URL copertina http/https, sinossi, checkbox generi. Il submit invia `POST /api/v1/anime` con `X-CSRFToken`; `201` → navigazione a `/anime/{id}`; `403` ("Solo il proprietario…"), `429`, `400` (messaggio dall'envelope) e `422` gestiti in `role="alert"`. I non proprietari non vedono il form e il backend rifiuta comunque con 403.
 - La verifica di questo task è `pnpm lint`, `pnpm typecheck`, `pnpm build` (tutte verdi; la route dinamica `/anime/[id]` è in Partial Prerender con `AppShell` avvolto in `<Suspense>` nel layout del gruppo `(app)`).
+
+## Scheda anime (`(app)/anime/[id]/page.tsx`)
+
+- Carica in parallelo `GET /api/v1/anime/{anime_id}` e `GET /api/v1/library/{anime_id}` (404 libreria = titolo non in lista personale; 404 anime o id non valido → stato "Anime non trovato"; 401 → `/login`; errore con "Riprova").
+- **Dettagli:** titolo visualizzato/originale, badge origine (`MANUAL` = "Catalogo locale"), formato, stato pubblicazione, date, episodi, durata, chip generi, sinossi, elenco dei titoli registrati. Riquadro "Voto community esterna": se `externalRating` esiste mostra punteggio /10, fonte, numero voti, data aggiornamento e link alla fonte (se presente); altrimenti "Non disponibile dalla fonte." (mai 0 inventato).
+- **Libreria:** se assente, pulsante "Aggiungi alla watchlist" → `PUT /api/v1/library/{anime_id}` con corpo completo (`PLANNING`, progresso 0, preferito false, priorità NORMAL, nota vuota) e CSRF. Se presente:
+  - stato (`select` → `PATCH` con `version`), priorità watchlist (`select` → `PATCH`);
+  - progresso con pulsante `+1 episodio` (`POST .../progress` + `Idempotency-Key` UUID; disabilitato al raggiungimento del totale noto), barra di progresso solo se il totale è noto, campo "Imposta progresso manualmente" con validazione lato client + `PATCH progress`;
+  - voto personale: campo testuale decimale (virgola o punto, 1–10, max un decimale), "Salva voto" → `PATCH score`, "Rimuovi voto" → `PATCH score: null`; etichetta "Non valutato" se null;
+  - "Aggiungi/Rimuovi dai preferiti" → `PATCH favorite`;
+  - nota privata (`textarea` max 5000) → `PATCH privateNote`; date inizio/fine → `PATCH startedOn/completedOn`;
+  - rimozione in due passaggi (avviso conseguenze + "Confermi: rimuovi" / "Annulla") → `DELETE`.
+- Ogni risposta `200` riallinea lo stato locale (incluso `version`) e riporta un messaggio `role="status"`; `409` mostra il conflitto di versione ("aggiornato in un'altra scheda"), `429`, `400` (messaggio dall'envelope), `403/422` messaggi dedicati in `role="alert"`. Tutte le mutazioni sono disabilitate durante `saving` per evitare doppie richieste; il backend resta l'unica fonte di verità.
+- Verifica del task: `pnpm lint`, `pnpm typecheck`, `pnpm build` verdi.
 
 ## Convenzioni UI
 

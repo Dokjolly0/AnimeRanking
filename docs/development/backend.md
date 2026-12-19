@@ -59,7 +59,7 @@ Variabili lette da `base.py`: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOW
 - `GET /api/v1/me` — profilo dell'utente autenticato (`401` senza sessione).
 - `GET /api/v1/me/export` — export JSON versionato dei propri dati come allegato: vedi [`export.md`](export.md).
 - `GET /api/v1/anime/search`, `GET /api/v1/anime/genres`, `GET /api/v1/anime/{id}`, `POST /api/v1/anime` — catalogo manuale, generi, ricerca con cursore firmato, aggiunta rapida per il proprietario: vedi [`catalog.md`](catalog.md) e [`providers.md`](providers.md) per `externalRating` e il gate provider.
-- `PUT/PATCH/DELETE /api/v1/library/{animeId}`, `POST /api/v1/library/{animeId}/progress`, `GET /api/v1/library` — tracker personale, progresso atomico idempotente, versione ottimistica e cursore firmato: vedi [`library.md`](library.md).
+- `GET/PUT/PATCH/DELETE /api/v1/library/{animeId}`, `POST /api/v1/library/{animeId}/progress`, `GET /api/v1/library` — tracker personale, progresso atomico idempotente, versione ottimistica e cursore firmato: vedi [`library.md`](library.md).
 - `GET /api/v1/rankings` — ranking personale ed esterno, generale o per genere, filtri combinabili, tie-break deterministici, cursore firmato e scope dichiarato: vedi [`rankings.md`](rankings.md).
 - `GET /api/v1/dashboard`, `GET /api/v1/stats/me` — riepilogo attività, prossimi dalla watchlist, top per genere preferito, statistiche di base: vedi [`dashboard-stats.md`](dashboard-stats.md).
 - Autenticazione, MFA, logout e logout-all: vedi [`auth.md`](auth.md).

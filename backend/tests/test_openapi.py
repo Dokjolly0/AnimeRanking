@@ -40,6 +40,8 @@ def test_committed_openapi_schema_is_in_sync_and_covers_v01_endpoints(tmp_path: 
         "/api/v1/stats/me",
     }
     assert expected <= paths, f"Endpoint mancanti dall'OpenAPI: {sorted(expected - paths)}"
+    # GET singolo record libreria (stesso path del PUT/PATCH/DELETE).
+    assert "get" in schema["paths"]["/api/v1/library/{anime_id}"]
     assert schema.get("info", {}).get("version") == "0.1.0"
     # Le operationId sono deterministiche e uniche.
     operation_ids: list[str] = []

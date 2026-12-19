@@ -35,6 +35,7 @@ Tutti gli endpoint richiedono sessione valida (`SessionAuth`); le mutazioni rich
 
 | Metodo e percorso | Corpo / header | Risposta |
 |---|---|---|
+| `GET /api/v1/library/{animeId}` | — | `200` record personale (`TrackingOut`) o `404` se non presente per l'utente; `401` senza sessione |
 | `PUT /api/v1/library/{animeId}` | `LibraryCreateRequest` (tutti opzionali: `status` default `PLANNING`, `progress` 0, `score`, `favorite`, `priority`, `startedOn`, `completedOn`, `privateNote`) | `201` creato / `200` esistente invariato; `404` anime inesistente; `400/422` input non valido |
 | `PATCH /api/v1/library/{animeId}` | `LibraryUpdateRequest`: `version` obbligatoria + campi da aggiornare | `200` record aggiornato; `409 VERSION_CONFLICT` con `details.currentVersion`; `400` regole di dominio; `404`; `422` schema |
 | `POST /api/v1/library/{animeId}/progress` | header `Idempotency-Key: <UUID>` (obbligatorio) | `200` snapshot; replay stessa chiave → stessa risposta; `409 PROGRESS_LIMIT_REACHED` o `IDEMPOTENCY_KEY_REUSED`; `400` header mancante/non UUID; `404` record assente |
@@ -44,7 +45,7 @@ Tutti gli endpoint richiedono sessione valida (`SessionAuth`); le mutazioni rich
 Dettagli:
 
 - `score` accetta numero JSON o stringa con punto/virgola (es. `9.5`, `"8,5"`), massimo una cifra decimale, tra 1,0 e 10,0; `null` azzera la valutazione. Il DB salva sempre `score_tenths`.
-- `PUT` è idempotente per `(utente, anime)`: la seconda chiamata non duplica e non modifica; per aggiornare usare `PATCH` con `version`.
+- `PUT` è idempotente per `(utente, anime)`: la seconda chiamata non duplica e non modifica; per aggiornare usare `PATCH` con `version`. `GET /library/{animeId}` restituisce il singolo record dell'utente (usato dalla scheda anime) o `404` se non in lista.
 - `PATCH` rifiuta `null` sui campi non annullabili (`status`, `progress`, `favorite`, `priority`); `score`, date e nota sono annullabili.
 - La lista è ordinata per `-updated_at, -id`; il cursore è firmato (`api/cursor.py`, salt `library.list`, payload `{v, sort, filters, updated_at, id}`) e vincolato ai filtri correnti (`filters`). Cursore manomesso o riusato con filtri diversi → `400` envelope `INVALID_CURSOR`. Ogni utente vede solo i propri record.
 - Errori di dominio mappati nell'envelope `{"error": {"code", "message", "requestId", "details"?}}`: `VALIDATION_ERROR` (400), `VERSION_CONFLICT` (409), `IDEMPOTENCY_KEY_REUSED` (409), `PROGRESS_LIMIT_REACHED` (409); gli errori di schema Pydantic mantennero lo status `422` standard di Django Ninja.

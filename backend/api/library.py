@@ -148,6 +148,14 @@ def _tracking(entry: UserAnime) -> TrackingOut:
     return TrackingOut.model_validate(serialize_tracking(entry))
 
 
+@router.get("/{anime_id}", response=TrackingOut, auth=session_auth)
+def get_library_entry(request, anime_id: int):
+    entry = UserAnime.objects.filter(user=request.user, anime_id=anime_id).first()
+    if entry is None:
+        raise HttpError(404, "Non trovato.")
+    return _tracking(entry)
+
+
 @router.put("/{anime_id}", response={200: TrackingOut, 201: TrackingOut}, auth=session_auth)
 def put_library_entry(request, anime_id: int, payload: LibraryCreateRequest):
     try:

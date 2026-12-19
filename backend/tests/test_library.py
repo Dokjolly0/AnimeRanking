@@ -120,6 +120,11 @@ def test_put_creates_once_per_user_and_is_idempotent(alice, bob, make_anime) -> 
     assert body["version"] == 1
     assert UserAnime.objects.filter(user__username="alice", anime=anime).count() == 1
 
+    # Lettura del singolo record personale (404 se non presente per l'utente).
+    assert alice.get(f"/api/v1/library/{anime.pk}").status_code == 200
+    assert bob.get(f"/api/v1/library/{anime.pk}").status_code == 404
+    assert Client().get(f"/api/v1/library/{anime.pk}").status_code == 401
+
     # Secondo PUT dello stesso utente: nessun duplicato, record invariato.
     again = call(alice, "put", f"/api/v1/library/{anime.pk}", {"status": "WATCHING"})
     assert again.status_code == 200

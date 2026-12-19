@@ -213,7 +213,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get Library Entry */
+        get: operations["api_library_get_library_entry"];
         /** Put Library Entry */
         put: operations["api_library_put_library_entry"];
         post?: never;
@@ -1109,6 +1110,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryListResponse"];
+                };
+            };
+        };
+    };
+    api_library_get_library_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingOut"];
                 };
             };
         };
