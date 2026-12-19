@@ -27,6 +27,14 @@ from apps.library.services import (
     serialize_tracking,
     update_library_entry,
 )
+from apps.tags.filters import (
+    TagFilterError,
+    apply_entry_tag_filters,
+    parse_spoiler_tags,
+    parse_tag_ids,
+    parse_tag_mode,
+    validate_owned_tag_ids,
+)
 
 router = Router(tags=["library"], by_alias=True)
 session_auth = SessionAuth()
@@ -246,19 +254,38 @@ def list_library(
     request,
     status: UserAnime.Status | None = Query(default=None),  # noqa: B008
     favorite: bool | None = Query(default=None),  # noqa: B008
+    tags: str | None = Query(default=None, max_length=200),  # noqa: B008
+    tag_mode: str = Query(default="all", alias="tagMode", max_length=10),  # noqa: B008
+    spoiler_tags: str = Query(default="include", alias="spoilerTags", max_length=10),  # noqa: B008
     limit: int = Query(default=20, ge=1, le=50),  # noqa: B008
     cursor: str | None = Query(default=None),  # noqa: B008
 ):
+    try:
+        tag_ids = parse_tag_ids(tags)
+        tag_mode_value = parse_tag_mode(tag_mode)
+        spoiler_tags_value = parse_spoiler_tags(spoiler_tags)
+        validate_owned_tag_ids(request.user, tag_ids)
+    except TagFilterError as exc:
+        raise HttpError(400, {"code": "VALIDATION_ERROR", "message": str(exc)}) from exc
     queryset = _library_queryset(request.user)
     if status is not None:
         queryset = queryset.filter(status=status.value)
     if favorite is not None:
         queryset = queryset.filter(favorite=favorite)
+    queryset = apply_entry_tag_filters(
+        queryset,
+        tag_ids=tag_ids,
+        tag_mode=tag_mode_value,
+        spoiler_tags=spoiler_tags_value,
+    )
     total = queryset.count()
 
     filter_signature = (
         f"status={status.value if status is not None else ''}"
         f"&favorite={favorite if favorite is not None else ''}"
+        f"&tags={','.join(map(str, tag_ids))}"
+        f"&tagMode={tag_mode_value}"
+        f"&spoilerTags={spoiler_tags_value}"
     )
     if cursor:
         try:

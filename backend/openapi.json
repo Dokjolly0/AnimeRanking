@@ -508,6 +508,23 @@
         "title": "DashboardTopItem",
         "type": "object"
       },
+      "EntryTagsUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "tagIds": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tagids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tagIds"
+        ],
+        "title": "EntryTagsUpdateRequest",
+        "type": "object"
+      },
       "ExportAnimeRef": {
         "additionalProperties": false,
         "properties": {
@@ -580,6 +597,24 @@
             ],
             "title": "Score"
           },
+          "secondaryRatings": {
+            "items": {
+              "$ref": "#/components/schemas/ExportSecondaryRating"
+            },
+            "title": "Secondaryratings",
+            "type": "array"
+          },
+          "secondaryRatingsAverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secondaryratingsaverage"
+          },
           "startedOn": {
             "anyOf": [
               {
@@ -595,6 +630,13 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/ExportTag"
+            },
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -685,6 +727,59 @@
           "entries"
         ],
         "title": "ExportPayload",
+        "type": "object"
+      },
+      "ExportSecondaryRating": {
+        "additionalProperties": false,
+        "properties": {
+          "criterionKey": {
+            "title": "Criterionkey",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "criterionKey",
+          "score"
+        ],
+        "title": "ExportSecondaryRating",
+        "type": "object"
+      },
+      "ExportTag": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "normalizedName": {
+            "title": "Normalizedname",
+            "type": "string"
+          },
+          "spoiler": {
+            "title": "Spoiler",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "spoiler",
+          "normalizedName"
+        ],
+        "title": "ExportTag",
         "type": "object"
       },
       "ExportUser": {
@@ -1724,6 +1819,105 @@
         "title": "Status",
         "type": "string"
       },
+      "TagCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "default": "",
+            "title": "Color",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "spoiler": {
+            "default": false,
+            "title": "Spoiler",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TagCreateRequest",
+        "type": "object"
+      },
+      "TagOut": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "spoiler": {
+            "title": "Spoiler",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "spoiler",
+          "createdAt"
+        ],
+        "title": "TagOut",
+        "type": "object"
+      },
+      "TagUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "spoiler": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spoiler"
+          }
+        },
+        "title": "TagUpdateRequest",
+        "type": "object"
+      },
       "TitleOut": {
         "additionalProperties": false,
         "properties": {
@@ -2210,6 +2404,45 @@
           },
           {
             "in": "query",
+            "name": "tags",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tags"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tagMode",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "maxLength": 10,
+              "title": "Tagmode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "spoilerTags",
+            "required": false,
+            "schema": {
+              "default": "include",
+              "maxLength": 10,
+              "title": "Spoilertags",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -2544,6 +2777,96 @@
         ]
       }
     },
+    "/api/v1/library/{anime_id}/tags": {
+      "get": {
+        "operationId": "api_tags_get_entry_tags_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Entry Tags View",
+        "tags": [
+          "tags"
+        ]
+      },
+      "put": {
+        "operationId": "api_tags_put_entry_tags_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryTagsUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Put Entry Tags View",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "api_me_get_me",
@@ -2760,6 +3083,45 @@
           },
           {
             "in": "query",
+            "name": "tags",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tags"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tagMode",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "maxLength": 10,
+              "title": "Tagmode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "spoilerTags",
+            "required": false,
+            "schema": {
+              "default": "include",
+              "maxLength": 10,
+              "title": "Spoilertags",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -2865,6 +3227,147 @@
         "summary": "My Stats",
         "tags": [
           "stats"
+        ]
+      }
+    },
+    "/api/v1/tags": {
+      "get": {
+        "operationId": "api_tags_list_tags_view",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Tags View",
+        "tags": [
+          "tags"
+        ]
+      },
+      "post": {
+        "operationId": "api_tags_create_tag_view",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Create Tag View",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/v1/tags/{tag_id}": {
+      "delete": {
+        "operationId": "api_tags_delete_tag_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tag_id",
+            "required": true,
+            "schema": {
+              "title": "Tag Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Delete Tag View",
+        "tags": [
+          "tags"
+        ]
+      },
+      "patch": {
+        "operationId": "api_tags_update_tag_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tag_id",
+            "required": true,
+            "schema": {
+              "title": "Tag Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Update Tag View",
+        "tags": [
+          "tags"
         ]
       }
     }

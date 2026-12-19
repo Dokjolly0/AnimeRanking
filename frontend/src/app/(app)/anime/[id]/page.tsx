@@ -12,6 +12,7 @@ type AnimeDetail = components["schemas"]["AnimeDetail"];
 type TrackingOut = components["schemas"]["TrackingOut"];
 type LibraryUpdateRequest = components["schemas"]["LibraryUpdateRequest"];
 type SecondaryRatingsOut = components["schemas"]["SecondaryRatingsOut"];
+type TagOut = components["schemas"]["TagOut"];
 type AnimeStatus = components["schemas"]["Status"];
 type Priority = components["schemas"]["Priority"];
 
@@ -81,6 +82,11 @@ export default function AnimeDetailPage() {
   const [entry, setEntry] = useState<TrackingOut | null>(null);
   const [secondaryRatings, setSecondaryRatings] = useState<SecondaryRatingsOut | null>(null);
   const [secondaryDrafts, setSecondaryDrafts] = useState<Record<string, string>>({});
+  const [allTags, setAllTags] = useState<TagOut[]>([]);
+  const [entryTagIds, setEntryTagIds] = useState<number[]>([]);
+  const [newTagName, setNewTagName] = useState("");
+  const [newTagColor, setNewTagColor] = useState("");
+  const [newTagSpoiler, setNewTagSpoiler] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -139,9 +145,19 @@ export default function AnimeDetailPage() {
       api.GET("/api/v1/library/{anime_id}/secondary-ratings", {
         params: { path: { anime_id: animeId } },
       }),
+      api.GET("/api/v1/tags"),
+      api.GET("/api/v1/library/{anime_id}/tags", { params: { path: { anime_id: animeId } } }),
     ])
-      .then(([animeResult, libraryResult, secondaryResult]) => {
+      .then(([animeResult, libraryResult, secondaryResult, tagsResult, entryTagsResult]) => {
         if (!active) return;
+        if (tagsResult.response.status === 200 && tagsResult.data) {
+          setAllTags(tagsResult.data);
+        }
+        if (entryTagsResult.response.status === 200 && entryTagsResult.data) {
+          setEntryTagIds(entryTagsResult.data.map((tag) => tag.id));
+        } else {
+          setEntryTagIds([]);
+        }
         if (
           animeResult.response.status === 401 ||
           libraryResult.response.status === 401
@@ -330,6 +346,92 @@ export default function AnimeDetailPage() {
         return;
       }
       setActionError("Impossibile rimuovere il titolo dalla libreria.");
+    } catch {
+      setActionError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function mapTagFailure(status: number, apiError: unknown, fallback: string): string {
+    if (status === 400) return extractErrorMessage(apiError) ?? fallback;
+    if (status === 422) return "Controlla i dati del tag e riprova.";
+    if (status === 429) return "Troppe richieste: attendi qualche secondo e riprova.";
+    return fallback;
+  }
+
+  async function handleSaveTags(nextIds: number[], successMessage: string) {
+    setSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const { data, response, error } = await api.PUT("/api/v1/library/{anime_id}/tags", {
+        params: { path: { anime_id: animeId } },
+        body: { tagIds: nextIds },
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if (response.status === 200 && data) {
+        setEntryTagIds(data.map((tag) => tag.id));
+        setNotice(successMessage);
+        return;
+      }
+      setActionError(mapTagFailure(response.status, error, "Impossibile salvare i tag."));
+    } catch {
+      setActionError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleCreateTag() {
+    const name = newTagName.trim();
+    if (!name) {
+      setActionError("Inserisci il nome del nuovo tag.");
+      return;
+    }
+    setSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const { data, response, error } = await api.POST("/api/v1/tags", {
+        body: { name, color: newTagColor.trim(), spoiler: newTagSpoiler },
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if (response.status === 201 && data) {
+        setAllTags((previous) => [...previous, data].sort((a, b) => a.name.localeCompare(b.name)));
+        setNewTagName("");
+        setNewTagColor("");
+        setNewTagSpoiler(false);
+        await handleSaveTags([...entryTagIds, data.id], "Tag creato e assegnato.");
+        return;
+      }
+      setActionError(mapTagFailure(response.status, error, "Impossibile creare il tag."));
+    } catch {
+      setActionError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteTag(tagId: number) {
+    setSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const { response } = await api.DELETE("/api/v1/tags/{tag_id}", {
+        params: { path: { tag_id: tagId } },
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if (response.status === 204 || response.status === 404) {
+        setAllTags((previous) => previous.filter((tag) => tag.id !== tagId));
+        setEntryTagIds((previous) => previous.filter((id) => id !== tagId));
+        setNotice("Tag eliminato (gli anime restano in libreria).");
+        return;
+      }
+      setActionError("Impossibile eliminare il tag.");
     } catch {
       setActionError("Impossibile contattare il server. Riprova.");
     } finally {
@@ -842,6 +944,120 @@ export default function AnimeDetailPage() {
               </p>
               <Button variant="secondary" onClick={() => void handleSaveSecondary()} disabled={saving}>
                 Salva valutazioni secondarie
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {entry ? (
+          <div className="mt-6 rounded-xl border border-border bg-background/40 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold">Tag personali</h3>
+                <p className="mt-1 text-sm text-muted">
+                  Tag privati del tuo account; i tag con etichetta Spoiler sono segnalati e filtrabili. Eliminare un tag non rimuove gli anime.
+                </p>
+              </div>
+            </div>
+            {allTags.length === 0 ? (
+              <p className="mt-3 text-sm text-muted">Nessun tag creato: aggiungine uno dal modulo qui sotto.</p>
+            ) : (
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {allTags.map((tag) => {
+                  const checked = entryTagIds.includes(tag.id);
+                  return (
+                    <li key={tag.id} className="flex items-center gap-1 rounded-full border border-border bg-background/60 pl-3 pr-1">
+                      <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(event) =>
+                            setEntryTagIds((previous) =>
+                              event.target.checked
+                                ? [...new Set([...previous, tag.id])]
+                                : previous.filter((id) => id !== tag.id),
+                            )
+                          }
+                          className="h-4 w-4 accent-[var(--accent)]"
+                        />
+                        {tag.color ? (
+                          <span
+                            aria-hidden="true"
+                            className="h-2.5 w-2.5 rounded-full border border-border"
+                            style={{ backgroundColor: tag.color }}
+                          />
+                        ) : null}
+                        <span>{tag.name}</span>
+                        {tag.spoiler ? (
+                          <span className="rounded-full border border-amber-400/40 bg-amber-950/30 px-1.5 py-0.5 text-[11px] text-amber-100">
+                            Spoiler
+                          </span>
+                        ) : null}
+                      </label>
+                      <button
+                        type="button"
+                        aria-label={`Elimina tag ${tag.name}`}
+                        onClick={() => void handleDeleteTag(tag.id)}
+                        disabled={saving}
+                        className="rounded-full px-2 py-1 text-xs text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong"
+                      >
+                        ×
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleSaveTags(entryTagIds, "Tag aggiornati.")}
+                disabled={saving}
+              >
+                Salva tag
+              </Button>
+            </div>
+            <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-[minmax(0,1fr)_140px_auto_auto] sm:items-end">
+              <div>
+                <label htmlFor="new-tag-name" className={labelClass}>
+                  Nuovo tag
+                </label>
+                <input
+                  id="new-tag-name"
+                  type="text"
+                  maxLength={60}
+                  placeholder="es. slow burn"
+                  value={newTagName}
+                  onChange={(event) => setNewTagName(event.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="new-tag-color" className={labelClass}>
+                  Colore (opzionale)
+                </label>
+                <input
+                  id="new-tag-color"
+                  type="text"
+                  maxLength={7}
+                  placeholder="#a78bfa"
+                  value={newTagColor}
+                  onChange={(event) => setNewTagColor(event.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <label className="inline-flex min-h-10 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={newTagSpoiler}
+                  onChange={(event) => setNewTagSpoiler(event.target.checked)}
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
+                Spoiler
+              </label>
+              <Button size="sm" onClick={() => void handleCreateTag()} disabled={saving}>
+                Crea tag
               </Button>
             </div>
           </div>

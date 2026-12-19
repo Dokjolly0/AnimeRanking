@@ -5,6 +5,7 @@ from datetime import date, datetime
 from django.http import JsonResponse
 from ninja import Router, Schema
 from ninja.security import SessionAuth
+from pydantic import Field
 
 from api.schemas import APISchema
 from apps.accounts.throttling import DatabaseRateThrottle
@@ -36,6 +37,19 @@ class ExportAnimeRef(APISchema):
     external_refs: list[ExportExternalRef]
 
 
+class ExportTag(APISchema):
+    id: int
+    name: str
+    color: str
+    spoiler: bool
+    normalized_name: str
+
+
+class ExportSecondaryRating(APISchema):
+    criterion_key: str
+    score: float
+
+
 class ExportEntry(APISchema):
     anime_ref: ExportAnimeRef
     title: str
@@ -48,6 +62,9 @@ class ExportEntry(APISchema):
     favorite: bool
     priority: str
     private_note: str
+    tags: list[ExportTag] = Field(default_factory=list)
+    secondary_ratings: list[ExportSecondaryRating] = Field(default_factory=list)
+    secondary_ratings_average: float | None = None
     created_at: datetime
     updated_at: datetime
 

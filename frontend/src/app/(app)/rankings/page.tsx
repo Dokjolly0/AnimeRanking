@@ -11,8 +11,11 @@ type RankingResponse = components["schemas"]["RankingResponse"];
 type RankingItem = components["schemas"]["RankingItemOut"];
 type GenreOut = components["schemas"]["GenreOut"];
 type RatingCriterion = components["schemas"]["RatingCriterionOut"];
+type TagOut = components["schemas"]["TagOut"];
 
 type SourceValue = "personal" | "external" | "criterion";
+type TagMode = "all" | "any";
+type SpoilerTagFilter = "include" | "exclude" | "only";
 type GenreMode = "all" | "any";
 type StatusValue = "" | components["schemas"]["Status"];
 type FormatValue = "" | components["schemas"]["Format"];
@@ -61,6 +64,9 @@ interface RankingFilters {
   yearTo: string;
   provider: string;
   criterion: string;
+  tagIds: number[];
+  tagMode: TagMode;
+  spoilerTags: SpoilerTagFilter;
 }
 
 function defaultFilters(): RankingFilters {
@@ -74,6 +80,9 @@ function defaultFilters(): RankingFilters {
     yearTo: "",
     provider: "",
     criterion: "",
+    tagIds: [],
+    tagMode: "all",
+    spoilerTags: "include",
   };
 }
 
@@ -109,6 +118,9 @@ function buildQuery(filters: RankingFilters) {
       filters.source === "criterion" && filters.criterion.trim()
         ? filters.criterion.trim()
         : undefined,
+    tags: filters.tagIds.length > 0 ? filters.tagIds.join(",") : undefined,
+    tagMode: filters.tagMode,
+    spoilerTags: filters.spoilerTags,
     limit: 20,
   };
 }
@@ -144,6 +156,7 @@ export default function RankingsPage() {
   const [applied, setApplied] = useState<RankingFilters>(() => defaultFilters());
   const [genres, setGenres] = useState<GenreOut[]>([]);
   const [criteria, setCriteria] = useState<RatingCriterion[]>([]);
+  const [allTags, setAllTags] = useState<TagOut[]>([]);
   const [data, setData] = useState<RankingResponse | null>(null);
   const [items, setItems] = useState<RankingItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -157,11 +170,13 @@ export default function RankingsPage() {
     Promise.all([
       api.GET("/api/v1/anime/genres"),
       api.GET("/api/v1/rating-criteria"),
+      api.GET("/api/v1/tags"),
     ])
-      .then(([genreResult, criteriaResult]) => {
+      .then(([genreResult, criteriaResult, tagsResult]) => {
         if (!active) return;
         if (genreResult.data) setGenres(genreResult.data);
         if (criteriaResult.data) setCriteria(criteriaResult.data);
+        if (tagsResult.data) setAllTags(tagsResult.data);
       })
       .catch(() => undefined);
     return () => {
@@ -185,6 +200,9 @@ export default function RankingsPage() {
             yearTo: query.yearTo,
             provider: query.provider,
             criterion: query.criterion,
+            tags: query.tags,
+            tagMode: query.tagMode,
+            spoilerTags: query.spoilerTags,
             limit: query.limit,
           },
         },
@@ -229,6 +247,15 @@ export default function RankingsPage() {
       genres: checked
         ? [...new Set([...previous.genres, slug])]
         : previous.genres.filter((item) => item !== slug),
+    }));
+  }
+
+  function toggleTag(tagId: number, checked: boolean) {
+    setDraft((previous) => ({
+      ...previous,
+      tagIds: checked
+        ? [...new Set([...previous.tagIds, tagId])]
+        : previous.tagIds.filter((item) => item !== tagId),
     }));
   }
 
@@ -280,6 +307,9 @@ export default function RankingsPage() {
             yearTo: query.yearTo,
             provider: query.provider,
             criterion: query.criterion,
+            tags: query.tags,
+            tagMode: query.tagMode,
+            spoilerTags: query.spoilerTags,
             limit: query.limit,
             cursor: data.nextCursor,
           },
@@ -434,6 +464,37 @@ export default function RankingsPage() {
                 className={inputClass}
               />
             </div>
+            <div>
+              <label htmlFor="rank-tag-mode" className={labelClass}>
+                Combinazione tag
+              </label>
+              <select
+                id="rank-tag-mode"
+                value={draft.tagMode}
+                onChange={(event) => updateDraft("tagMode", event.target.value as TagMode)}
+                className={inputClass}
+              >
+                <option value="all">Tutti i tag selezionati (AND)</option>
+                <option value="any">Almeno un tag (OR)</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="rank-spoiler-tags" className={labelClass}>
+                Tag spoiler
+              </label>
+              <select
+                id="rank-spoiler-tags"
+                value={draft.spoilerTags}
+                onChange={(event) =>
+                  updateDraft("spoilerTags", event.target.value as SpoilerTagFilter)
+                }
+                className={inputClass}
+              >
+                <option value="include">Includi tutti</option>
+                <option value="exclude">Escludi tag spoiler</option>
+                <option value="only">Solo tag spoiler</option>
+              </select>
+            </div>
             {draft.source === "external" ? (
               <div className="sm:col-span-2 lg:col-span-3">
                 <label htmlFor="rank-provider" className={labelClass}>
@@ -479,6 +540,40 @@ export default function RankingsPage() {
               {genres.length === 0 ? <p className="text-sm text-muted">Nessun genere disponibile.</p> : null}
             </div>
           </fieldset>
+
+          {allTags.length > 0 ? (
+            <fieldset>
+              <legend className={labelClass}>Tag personali</legend>
+              <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-background/40 p-3">
+                {allTags.map((tag) => {
+                  const checked = draft.tagIds.includes(tag.id);
+                  return (
+                    <label
+                      key={tag.id}
+                      className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
+                        checked
+                          ? "border-accent bg-accent/15 text-accent-strong"
+                          : "border-border text-muted hover:border-accent/60 hover:text-foreground"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(event) => toggleTag(tag.id, event.target.checked)}
+                        className="h-4 w-4 accent-[var(--accent)]"
+                      />
+                      {tag.name}
+                      {tag.spoiler ? (
+                        <span className="rounded-full border border-amber-400/40 bg-amber-950/30 px-1.5 py-0.5 text-[11px] text-amber-100">
+                          Spoiler
+                        </span>
+                      ) : null}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : null}
 
           {formError ? (
             <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-100">

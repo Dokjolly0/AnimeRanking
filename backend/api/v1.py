@@ -14,6 +14,8 @@ from api.rankings import router as rankings_router
 from api.ratings import library_router as ratings_library_router
 from api.ratings import router as ratings_router
 from api.stats import router as stats_router
+from api.tags import library_router as tags_library_router
+from api.tags import router as tags_router
 from apps.accounts.throttling import DatabaseRateThrottle
 
 api = NinjaAPI(
@@ -36,7 +38,9 @@ api.add_router("/me", me_router)
 api.add_router("/anime", catalog_router)
 api.add_router("/library", library_router)
 api.add_router("/library", ratings_library_router)
+api.add_router("/library", tags_library_router)
 api.add_router("/rankings", rankings_router)
 api.add_router("", ratings_router)
+api.add_router("", tags_router)
 api.add_router("/dashboard", dashboard_router)
 api.add_router("/stats", stats_router)

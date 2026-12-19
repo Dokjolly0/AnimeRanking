@@ -124,6 +124,12 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
   await expect(page.getByText("Media criteri: 8,75 (2)")).toBeVisible();
   await expect(page.getByText("Voto attuale: 9,5")).toBeVisible();
 
+  // Tag personali v0.2: creazione dal form rapido della scheda e assegnazione al record.
+  await page.getByLabel("Nuovo tag").fill("slow burn");
+  await page.getByRole("button", { name: "Crea tag" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Tag creato e assegnato." })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /slow burn/ })).toBeChecked();
+
   // 4. Dashboard: riepilogo, in visione con +1 episodio e genere preferito.
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page).toHaveURL("http://localhost:3000/");
@@ -141,6 +147,7 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
   await expect(page.getByText("9,5").first()).toBeVisible();
   await expect(page.getByText("★ Preferito")).toBeVisible();
   await expect(page.getByText("Nota E2E")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /slow burn/ })).toBeVisible();
   await page.getByLabel("Stato di visione").selectOption("COMPLETED");
   await expect(page.getByText("Nessun titolo corrisponde ai filtri selezionati.")).toBeVisible();
   await page.getByRole("button", { name: "Azzera filtri" }).first().click();

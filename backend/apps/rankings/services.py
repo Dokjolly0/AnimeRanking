@@ -12,6 +12,13 @@ from apps.catalog.models import Anime, AnimeTitle, ExternalRating, Genre
 from apps.library.models import UserAnime
 from apps.library.services import tenths_to_score
 from apps.ratings.models import RatingCriterion
+from apps.tags.filters import (
+    SPOILER_TAG_MODES,
+    TAG_MODES,
+    TagFilterError,
+    apply_entry_tag_filters,
+    validate_owned_tag_ids,
+)
 
 
 class RankingValidationError(ValueError):
@@ -58,6 +65,25 @@ def validate_common(
         raise RankingValidationError("limit deve essere compreso tra 1 e 50.")
 
 
+def _validate_tag_args(
+    user,
+    *,
+    tag_ids: tuple[int, ...],
+    tag_mode: str,
+    spoiler_tags: str,
+) -> None:
+    if tag_mode not in TAG_MODES:
+        raise RankingValidationError("tagMode deve essere 'all' oppure 'any'.")
+    if spoiler_tags not in SPOILER_TAG_MODES:
+        raise RankingValidationError(
+            "spoilerTags deve essere 'include', 'exclude' oppure 'only'."
+        )
+    try:
+        validate_owned_tag_ids(user, tag_ids)
+    except TagFilterError as exc:
+        raise RankingValidationError(str(exc)) from exc
+
+
 def filters_fingerprint(
     *,
     source: str,
@@ -70,6 +96,9 @@ def filters_fingerprint(
     anime_format: str | None,
     provider: str | None,
     criterion: str | None = None,
+    tag_ids: tuple[int, ...] = (),
+    tag_mode: str = "all",
+    spoiler_tags: str = "include",
 ) -> str:
     return "|".join(
         [
@@ -83,6 +112,9 @@ def filters_fingerprint(
             f"format={anime_format or ''}",
             f"provider={provider or ''}",
             f"criterion={criterion or ''}",
+            f"tags={','.join(map(str, tag_ids))}",
+            f"tagMode={tag_mode}",
+            f"spoilerTags={spoiler_tags}",
         ]
     )
 
@@ -151,6 +183,9 @@ def get_personal_ranking(
     year_from: int | None = None,
     year_to: int | None = None,
     anime_format: str | None = None,
+    tag_ids: tuple[int, ...] = (),
+    tag_mode: str = "all",
+    spoiler_tags: str = "include",
     limit: int = 20,
     after: dict | None = None,
 ) -> RankingResult:
@@ -161,6 +196,7 @@ def get_personal_ranking(
         year_to=year_to,
         limit=limit,
     )
+    _validate_tag_args(user, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags)
     if status is not None and status not in UserAnime.Status.values:
         raise RankingValidationError("Stato personale non valido.")
     if anime_format is not None and anime_format not in Anime.Format.values:
@@ -188,6 +224,9 @@ def get_personal_ranking(
         base = base.filter(status=status)
     if favorite is not None:
         base = base.filter(favorite=favorite)
+    base = apply_entry_tag_filters(
+        base, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags
+    )
 
     total = base.count()
     queryset = base.order_by("-score_tenths", "title_key", "anime_id")
@@ -249,6 +288,9 @@ def get_criterion_ranking(
     year_from: int | None = None,
     year_to: int | None = None,
     anime_format: str | None = None,
+    tag_ids: tuple[int, ...] = (),
+    tag_mode: str = "all",
+    spoiler_tags: str = "include",
     limit: int = 20,
     after: dict | None = None,
 ) -> RankingResult:
@@ -265,6 +307,7 @@ def get_criterion_ranking(
         year_to=year_to,
         limit=limit,
     )
+    _validate_tag_args(user, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags)
     if status is not None and status not in UserAnime.Status.values:
         raise RankingValidationError("Stato personale non valido.")
     if anime_format is not None and anime_format not in Anime.Format.values:
@@ -293,6 +336,9 @@ def get_criterion_ranking(
         base = base.filter(status=status)
     if favorite is not None:
         base = base.filter(favorite=favorite)
+    base = apply_entry_tag_filters(
+        base, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags
+    )
 
     total = base.count()
     queryset = base.order_by("-criterion_score", "title_key", "anime_id")
@@ -361,6 +407,9 @@ def get_external_ranking(
     year_to: int | None = None,
     anime_format: str | None = None,
     provider: str | None = None,
+    tag_ids: tuple[int, ...] = (),
+    tag_mode: str = "all",
+    spoiler_tags: str = "include",
     limit: int = 20,
     after: dict | None = None,
 ) -> RankingResult:
@@ -371,6 +420,7 @@ def get_external_ranking(
         year_to=year_to,
         limit=limit,
     )
+    _validate_tag_args(user, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags)
     if status is not None and status not in UserAnime.Status.values:
         raise RankingValidationError("Stato personale non valido.")
     if anime_format is not None and anime_format not in Anime.Format.values:
@@ -397,13 +447,28 @@ def get_external_ranking(
         year_to=year_to,
         anime_format=anime_format,
     )
-    if status is not None or favorite is not None:
-        entry_filter = {"user": user, "anime_id": OuterRef("ref__anime_id")}
+    if (
+        status is not None
+        or favorite is not None
+        or tag_ids
+        or spoiler_tags != "include"
+    ):
+        entry_qs = UserAnime.objects.filter(user=user, anime_id=OuterRef("ref__anime_id"))
         if status is not None:
-            entry_filter["status"] = status
+            entry_qs = entry_qs.filter(status=status)
         if favorite is not None:
-            entry_filter["favorite"] = favorite
-        base = base.filter(Exists(UserAnime.objects.filter(**entry_filter)))
+            entry_qs = entry_qs.filter(favorite=favorite)
+        if tag_ids:
+            if tag_mode == "all":
+                for tag_id in tag_ids:
+                    entry_qs = entry_qs.filter(tags__personal_tag_id=tag_id)
+            else:
+                entry_qs = entry_qs.filter(tags__personal_tag_id__in=tag_ids)
+        if spoiler_tags == "exclude":
+            entry_qs = entry_qs.exclude(tags__personal_tag__spoiler=True)
+        elif spoiler_tags == "only":
+            entry_qs = entry_qs.filter(tags__personal_tag__spoiler=True)
+        base = base.filter(Exists(entry_qs))
 
     total = base.count()
     queryset = base.order_by("-normalized_score", "-vote_key", "title_key", "ref__anime_id")

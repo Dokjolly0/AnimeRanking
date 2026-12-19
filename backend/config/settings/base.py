@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "apps.catalog",
     "apps.library",
     "apps.ratings",
+    "apps.tags",
     "apps.rankings",
     "apps.stats",
     "apps.ops",

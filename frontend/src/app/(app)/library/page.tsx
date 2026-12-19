@@ -9,6 +9,9 @@ import { api, type components } from "@/lib/api/client";
 
 type LibraryItem = components["schemas"]["LibraryItemOut"];
 type AnimeStatus = components["schemas"]["Status"];
+type TagOut = components["schemas"]["TagOut"];
+type TagMode = "all" | "any";
+type SpoilerTagFilter = "include" | "exclude" | "only";
 
 const STATUS_OPTIONS: Array<{ value: "" | AnimeStatus; label: string }> = [
   { value: "", label: "Tutti gli stati" },
@@ -47,6 +50,10 @@ export default function LibraryPage() {
   const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<"" | AnimeStatus>("");
   const [favoriteFilter, setFavoriteFilter] = useState<"" | "true" | "false">("");
+  const [allTags, setAllTags] = useState<TagOut[]>([]);
+  const [tagFilterIds, setTagFilterIds] = useState<number[]>([]);
+  const [tagMode, setTagMode] = useState<TagMode>("all");
+  const [spoilerTagFilter, setSpoilerTagFilter] = useState<SpoilerTagFilter>("include");
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [total, setTotal] = useState(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -58,11 +65,27 @@ export default function LibraryPage() {
   useEffect(() => {
     let active = true;
     api
+      .GET("/api/v1/tags")
+      .then(({ data }) => {
+        if (active && data) setAllTags(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    api
       .GET("/api/v1/library", {
         params: {
           query: {
             status: statusFilter || undefined,
             favorite: favoriteFilter === "" ? undefined : favoriteFilter === "true",
+            tags: tagFilterIds.length > 0 ? tagFilterIds.join(",") : undefined,
+            tagMode,
+            spoilerTags: spoilerTagFilter,
             limit: 20,
           },
         },
@@ -89,7 +112,7 @@ export default function LibraryPage() {
     return () => {
       active = false;
     };
-  }, [favoriteFilter, reloadKey, router, statusFilter]);
+  }, [favoriteFilter, reloadKey, router, spoilerTagFilter, statusFilter, tagFilterIds, tagMode]);
 
   function applyFilters(nextStatus: "" | AnimeStatus, nextFavorite: "" | "true" | "false") {
     if (nextStatus === statusFilter && nextFavorite === favoriteFilter) return;
@@ -99,6 +122,25 @@ export default function LibraryPage() {
     setNextCursor(null);
     setStatusFilter(nextStatus);
     setFavoriteFilter(nextFavorite);
+  }
+
+  function applyTagFilters(
+    nextTagIds: number[],
+    nextTagMode: TagMode,
+    nextSpoilerTags: SpoilerTagFilter,
+  ) {
+    setLoading(true);
+    setError(null);
+    setItems([]);
+    setNextCursor(null);
+    setTagFilterIds(nextTagIds);
+    setTagMode(nextTagMode);
+    setSpoilerTagFilter(nextSpoilerTags);
+  }
+
+  function resetAllFilters() {
+    applyFilters("", "");
+    applyTagFilters([], "all", "include");
   }
 
   async function loadMore() {
@@ -111,6 +153,9 @@ export default function LibraryPage() {
           query: {
             status: statusFilter || undefined,
             favorite: favoriteFilter === "" ? undefined : favoriteFilter === "true",
+            tags: tagFilterIds.length > 0 ? tagFilterIds.join(",") : undefined,
+            tagMode,
+            spoilerTags: spoilerTagFilter,
             limit: 20,
             cursor: nextCursor,
           },
@@ -130,7 +175,12 @@ export default function LibraryPage() {
     }
   }
 
-  const hasActiveFilters = statusFilter !== "" || favoriteFilter !== "";
+  const hasActiveFilters =
+    statusFilter !== "" ||
+    favoriteFilter !== "" ||
+    tagFilterIds.length > 0 ||
+    tagMode !== "all" ||
+    spoilerTagFilter !== "include";
 
   return (
     <div className="space-y-6">
@@ -150,7 +200,7 @@ export default function LibraryPage() {
       </header>
 
       <section aria-label="Filtri libreria" className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-        <div className="grid gap-4 sm:grid-cols-2 lg:max-w-2xl">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="filter-status" className="mb-1.5 block text-sm font-medium">
               Stato di visione
@@ -187,10 +237,81 @@ export default function LibraryPage() {
               <option value="false">Solo non preferiti</option>
             </select>
           </div>
+          <div>
+            <label htmlFor="filter-tag-mode" className="mb-1.5 block text-sm font-medium">
+              Combinazione tag
+            </label>
+            <select
+              id="filter-tag-mode"
+              value={tagMode}
+              onChange={(event) =>
+                applyTagFilters(tagFilterIds, event.target.value as TagMode, spoilerTagFilter)
+              }
+              className={selectClass}
+            >
+              <option value="all">Tutti i tag selezionati (AND)</option>
+              <option value="any">Almeno un tag (OR)</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="filter-spoiler-tags" className="mb-1.5 block text-sm font-medium">
+              Tag spoiler
+            </label>
+            <select
+              id="filter-spoiler-tags"
+              value={spoilerTagFilter}
+              onChange={(event) =>
+                applyTagFilters(tagFilterIds, tagMode, event.target.value as SpoilerTagFilter)
+              }
+              className={selectClass}
+            >
+              <option value="include">Includi tutti</option>
+              <option value="exclude">Escludi titoli con tag spoiler</option>
+              <option value="only">Solo titoli con tag spoiler</option>
+            </select>
+          </div>
         </div>
+        {allTags.length > 0 ? (
+          <fieldset className="mt-4">
+            <legend className="mb-1.5 block text-sm font-medium">Tag personali</legend>
+            <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-background/40 p-3">
+              {allTags.map((tag) => {
+                const checked = tagFilterIds.includes(tag.id);
+                return (
+                  <label
+                    key={tag.id}
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
+                      checked
+                        ? "border-accent bg-accent/15 text-accent-strong"
+                        : "border-border text-muted hover:border-accent/60 hover:text-foreground"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(event) => {
+                        const next = event.target.checked
+                          ? [...new Set([...tagFilterIds, tag.id])]
+                          : tagFilterIds.filter((id) => id !== tag.id);
+                        applyTagFilters(next, tagMode, spoilerTagFilter);
+                      }}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                    {tag.name}
+                    {tag.spoiler ? (
+                      <span className="rounded-full border border-amber-400/40 bg-amber-950/30 px-1.5 py-0.5 text-[11px] text-amber-100">
+                        Spoiler
+                      </span>
+                    ) : null}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        ) : null}
         {hasActiveFilters ? (
           <div className="mt-4">
-            <Button variant="ghost" size="sm" onClick={() => applyFilters("", "")}>
+            <Button variant="ghost" size="sm" onClick={resetAllFilters}>
               Azzera filtri
             </Button>
           </div>
@@ -235,7 +356,7 @@ export default function LibraryPage() {
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {hasActiveFilters ? (
-              <Button variant="secondary" size="sm" onClick={() => applyFilters("", "")}>
+              <Button variant="secondary" size="sm" onClick={resetAllFilters}>
                 Azzera filtri
               </Button>
             ) : null}

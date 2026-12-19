@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.library.models import UserAnime
 from apps.library.services import tenths_to_score
+from apps.ratings.services import compute_average
 
 EXPORT_SCHEMA_VERSION = 1
 
@@ -19,7 +20,11 @@ def build_user_export(user) -> dict:
     entries = (
         UserAnime.objects.filter(user=user)
         .select_related("anime")
-        .prefetch_related("anime__external_refs")
+        .prefetch_related(
+            "anime__external_refs",
+            "tags__personal_tag",
+            "secondary_ratings__criterion",
+        )
         .order_by("created_at", "id")
     )
 
@@ -27,6 +32,27 @@ def build_user_export(user) -> dict:
     for entry in entries:
         anime = entry.anime
         score = tenths_to_score(entry.score_tenths)
+        tags = [
+            {
+                "id": membership.personal_tag_id,
+                "name": membership.personal_tag.name,
+                "color": membership.personal_tag.color,
+                "spoiler": membership.personal_tag.spoiler,
+                "normalizedName": membership.personal_tag.normalized_name,
+            }
+            for membership in sorted(
+                entry.tags.all(),
+                key=lambda row: (row.personal_tag.normalized_name, row.personal_tag_id),
+            )
+        ]
+        secondary_rows = list(entry.secondary_ratings.all())
+        secondary_ratings = [
+            {
+                "criterionKey": row.criterion.key,
+                "score": float(tenths_to_score(row.score_tenths)),
+            }
+            for row in sorted(secondary_rows, key=lambda row: row.criterion_id)
+        ]
         exported_entries.append(
             {
                 "animeRef": {
@@ -50,6 +76,9 @@ def build_user_export(user) -> dict:
                 "favorite": entry.favorite,
                 "priority": entry.priority,
                 "privateNote": entry.private_note,
+                "tags": tags,
+                "secondaryRatings": secondary_ratings,
+                "secondaryRatingsAverage": compute_average(secondary_rows),
                 "createdAt": entry.created_at.isoformat(),
                 "updatedAt": entry.updated_at.isoformat(),
             }

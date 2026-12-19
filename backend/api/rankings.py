@@ -22,6 +22,13 @@ from apps.rankings.services import (
     normalize_genre_slugs,
 )
 from apps.ratings.models import RatingCriterion
+from apps.tags.filters import (
+    TagFilterError,
+    parse_spoiler_tags,
+    parse_tag_ids,
+    parse_tag_mode,
+    validate_owned_tag_ids,
+)
 
 router = Router(tags=["rankings"], by_alias=True)
 session_auth = SessionAuth()
@@ -81,6 +88,9 @@ def rankings_view(
     anime_format: Anime.Format | None = Query(default=None, alias="format"),  # noqa: B008
     provider: str | None = Query(default=None, max_length=50),  # noqa: B008
     criterion: str | None = Query(default=None, max_length=50),  # noqa: B008
+    tags: str | None = Query(default=None, max_length=200),  # noqa: B008
+    tag_mode: str = Query(default="all", alias="tagMode", max_length=10),  # noqa: B008
+    spoiler_tags: str = Query(default="include", alias="spoilerTags", max_length=10),  # noqa: B008
     limit: int = Query(default=20, ge=1, le=50),  # noqa: B008
     cursor: str | None = Query(default=None),  # noqa: B008
 ):
@@ -118,6 +128,13 @@ def rankings_view(
         genre_slugs = normalize_genre_slugs(genres)
     except RankingValidationError as exc:
         _raise_ranking_error(exc)
+    try:
+        tag_ids = parse_tag_ids(tags)
+        tag_mode_value = parse_tag_mode(tag_mode)
+        spoiler_tags_value = parse_spoiler_tags(spoiler_tags)
+        validate_owned_tag_ids(request.user, tag_ids)
+    except TagFilterError as exc:
+        _raise_ranking_error(RankingValidationError(str(exc)))
 
     fingerprint = filters_fingerprint(
         source=source,
@@ -130,6 +147,9 @@ def rankings_view(
         anime_format=format_value,
         provider=provider,
         criterion=criterion_key,
+        tag_ids=tag_ids,
+        tag_mode=tag_mode_value,
+        spoiler_tags=spoiler_tags_value,
     )
 
     after: dict | None = None
@@ -190,6 +210,9 @@ def rankings_view(
                 year_from=year_from,
                 year_to=year_to,
                 anime_format=format_value,
+                tag_ids=tag_ids,
+                tag_mode=tag_mode_value,
+                spoiler_tags=spoiler_tags_value,
                 limit=limit,
                 after=after,
             )
@@ -205,6 +228,9 @@ def rankings_view(
                 year_from=year_from,
                 year_to=year_to,
                 anime_format=format_value,
+                tag_ids=tag_ids,
+                tag_mode=tag_mode_value,
+                spoiler_tags=spoiler_tags_value,
                 limit=limit,
                 after=after,
             )
@@ -219,6 +245,9 @@ def rankings_view(
                 year_to=year_to,
                 anime_format=format_value,
                 provider=provider,
+                tag_ids=tag_ids,
+                tag_mode=tag_mode_value,
+                spoiler_tags=spoiler_tags_value,
                 limit=limit,
                 after=after,
             )

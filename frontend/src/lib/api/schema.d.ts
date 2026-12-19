@@ -261,6 +261,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/library/{anime_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Entry Tags View */
+        get: operations["api_tags_get_entry_tags_view"];
+        /** Put Entry Tags View */
+        put: operations["api_tags_put_entry_tags_view"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -347,6 +365,42 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tags View */
+        get: operations["api_tags_list_tags_view"];
+        put?: never;
+        /** Create Tag View */
+        post: operations["api_tags_create_tag_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags/{tag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Tag View */
+        delete: operations["api_tags_delete_tag_view"];
+        options?: never;
+        head?: never;
+        /** Update Tag View */
+        patch: operations["api_tags_update_tag_view"];
         trace?: never;
     };
 }
@@ -499,6 +553,11 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** EntryTagsUpdateRequest */
+        EntryTagsUpdateRequest: {
+            /** Tagids */
+            tagIds: number[];
+        };
         /** ExportAnimeRef */
         ExportAnimeRef: {
             /** Externalrefs */
@@ -526,10 +585,16 @@ export interface components {
             progress: number;
             /** Score */
             score?: number | null;
+            /** Secondaryratings */
+            secondaryRatings?: components["schemas"]["ExportSecondaryRating"][];
+            /** Secondaryratingsaverage */
+            secondaryRatingsAverage?: number | null;
             /** Startedon */
             startedOn?: string | null;
             /** Status */
             status: string;
+            /** Tags */
+            tags?: components["schemas"]["ExportTag"][];
             /** Title */
             title: string;
             /** Titleoriginal */
@@ -561,6 +626,26 @@ export interface components {
             /** Schemaversion */
             schemaVersion: number;
             user: components["schemas"]["ExportUser"];
+        };
+        /** ExportSecondaryRating */
+        ExportSecondaryRating: {
+            /** Criterionkey */
+            criterionKey: string;
+            /** Score */
+            score: number;
+        };
+        /** ExportTag */
+        ExportTag: {
+            /** Color */
+            color: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Normalizedname */
+            normalizedName: string;
+            /** Spoiler */
+            spoiler: boolean;
         };
         /** ExportUser */
         ExportUser: {
@@ -899,6 +984,46 @@ export interface components {
          * @enum {string}
          */
         Status: "PLANNING" | "WATCHING" | "COMPLETED" | "PAUSED" | "DROPPED";
+        /** TagCreateRequest */
+        TagCreateRequest: {
+            /**
+             * Color
+             * @default
+             */
+            color: string;
+            /** Name */
+            name: string;
+            /**
+             * Spoiler
+             * @default false
+             */
+            spoiler: boolean;
+        };
+        /** TagOut */
+        TagOut: {
+            /** Color */
+            color: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Spoiler */
+            spoiler: boolean;
+        };
+        /** TagUpdateRequest */
+        TagUpdateRequest: {
+            /** Color */
+            color?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Spoiler */
+            spoiler?: boolean | null;
+        };
         /** TitleOut */
         TitleOut: {
             /** Kind */
@@ -1173,6 +1298,9 @@ export interface operations {
             query?: {
                 status?: components["schemas"]["Status"] | null;
                 favorite?: boolean | null;
+                tags?: string | null;
+                tagMode?: string;
+                spoilerTags?: string;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -1366,6 +1494,54 @@ export interface operations {
             };
         };
     };
+    api_tags_get_entry_tags_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"][];
+                };
+            };
+        };
+    };
+    api_tags_put_entry_tags_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryTagsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"][];
+                };
+            };
+        };
+    };
     api_me_get_me: {
         parameters: {
             query?: never;
@@ -1419,6 +1595,9 @@ export interface operations {
                 format?: components["schemas"]["Format"] | null;
                 provider?: string | null;
                 criterion?: string | null;
+                tags?: string | null;
+                tagMode?: string;
+                spoilerTags?: string;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -1475,6 +1654,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsResponse"];
+                };
+            };
+        };
+    };
+    api_tags_list_tags_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"][];
+                };
+            };
+        };
+    };
+    api_tags_create_tag_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"];
+                };
+            };
+        };
+    };
+    api_tags_delete_tag_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_tags_update_tag_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"];
                 };
             };
         };
