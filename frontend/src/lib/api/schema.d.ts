@@ -741,6 +741,36 @@ export interface components {
             version: number;
             visibility?: components["schemas"]["Visibility"] | null;
         };
+        /** CommunityComparison */
+        CommunityComparison: {
+            /** Abovecount */
+            aboveCount: number;
+            /** Averagedifference */
+            averageDifference?: number | null;
+            /** Belowcount */
+            belowCount: number;
+            /** Comparedcount */
+            comparedCount: number;
+            /** Equalcount */
+            equalCount: number;
+            /** Items */
+            items: components["schemas"]["CommunityComparisonItem"][];
+        };
+        /** CommunityComparisonItem */
+        CommunityComparisonItem: {
+            /** Animeid */
+            animeId: number;
+            /** Difference */
+            difference: number;
+            /** Externalprovider */
+            externalProvider?: string | null;
+            /** Externalscore */
+            externalScore: number;
+            /** Personalscore */
+            personalScore: number;
+            /** Title */
+            title: string;
+        };
         /** DashboardCounts */
         DashboardCounts: {
             /** Completed */
@@ -1113,6 +1143,21 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** MonthlyActivityBucket */
+        MonthlyActivityBucket: {
+            /** Completions */
+            completions: number;
+            /** Month */
+            month: string;
+            /** Statuschanges */
+            statusChanges: number;
+        };
+        /** MostWatchedGenre */
+        MostWatchedGenre: {
+            /** Completedcount */
+            completedCount: number;
+            genre: components["schemas"]["GenreOut"];
+        };
         /**
          * Priority
          * @enum {string}
@@ -1291,8 +1336,13 @@ export interface components {
         };
         /** StatsResponse */
         StatsResponse: {
+            /** Averagecompletiondays */
+            averageCompletionDays?: number | null;
             /** Averagescore */
             averageScore?: number | null;
+            communityComparison: components["schemas"]["CommunityComparison"];
+            /** Completionsamples */
+            completionSamples: number;
             counts: components["schemas"]["StatsCounts"];
             /** Entrieswithoutduration */
             entriesWithoutDuration: number;
@@ -1302,8 +1352,15 @@ export interface components {
             estimatedMinutes: number;
             /** Genrepreferences */
             genrePreferences: components["schemas"]["GenrePreference"][];
+            /** Monthlyactivity */
+            monthlyActivity: components["schemas"]["MonthlyActivityBucket"][];
+            mostWatchedGenre?: components["schemas"]["MostWatchedGenre"] | null;
+            /** Qualifiedgenrepreferences */
+            qualifiedGenrePreferences: components["schemas"]["GenrePreference"][];
             /** Scoredistribution */
             scoreDistribution: components["schemas"]["ScoreBucket"][];
+            /** Timezone */
+            timezone: string;
         };
         /**
          * Status

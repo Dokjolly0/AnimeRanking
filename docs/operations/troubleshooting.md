@@ -13,6 +13,9 @@ docker compose exec api python manage.py cleanup_rate_limits
 # Chiavi di idempotenza del progresso scadute (retention 24h)
 docker compose exec api python manage.py cleanup_idempotency_keys
 
+# Eventi di attività oltre la retention per le statistiche mensili (default 730 giorni, minimo 30)
+docker compose exec api python manage.py cleanup_user_activity --retention-days 730
+
 # Backup giornaliero cifrato + manifest (dall'host o container con client PostgreSQL e age/gpg)
 python scripts/backup/backup_postgres.py --output-dir <cartella> --encryption age --recipient <chiave-pubblica>
 ```

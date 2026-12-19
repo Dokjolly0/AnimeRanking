@@ -214,6 +214,14 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
   await expect(page.getByText("Voto personale: 9,5")).toBeVisible();
   await expect(page.getByRole("link", { name: "Romance E2E Uno" })).toBeVisible();
 
+  // 6b. Statistiche v0.3: aggregati, confronto community e attività mensile.
+  await page.getByRole("link", { name: "Statistiche", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Statistiche", level: 1 })).toBeVisible();
+  await expect(page.getByText("3", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sopra o sotto la community esterna" })).toBeVisible();
+  await expect(page.getByText("+1,0", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Attività mensile" })).toBeVisible();
+
   // 7. Impostazioni: profilo, attivazione MFA TOTP, export JSON, logout-all.
   await page.getByRole("link", { name: "Impostazioni", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Impostazioni", level: 1 })).toBeVisible();
@@ -319,6 +327,10 @@ test.describe("utente ordinario e layout mobile 360px", () => {
     await page.getByRole("link", { name: "Ranking", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Ranking", level: 1 })).toBeVisible();
     await assertNoHorizontalOverflow("Ranking");
+
+    await page.getByRole("link", { name: "Statistiche", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Statistiche", level: 1 })).toBeVisible();
+    await assertNoHorizontalOverflow("Statistiche");
 
     await page.getByRole("link", { name: "Impostazioni", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Impostazioni", level: 1 })).toBeVisible();

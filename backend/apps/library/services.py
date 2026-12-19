@@ -12,7 +12,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from apps.catalog.models import Anime
-from apps.library.models import IdempotencyKey, UserAnime
+from apps.library.models import IdempotencyKey, UserActivity, UserAnime
 
 UNSET = object()
 IDEMPOTENCY_RETENTION = timedelta(hours=24)
@@ -153,6 +153,12 @@ def create_library_entry(
         private_note=note,
         version=1,
     )
+    UserActivity.objects.create(
+        user=user,
+        anime=anime,
+        event_type=UserActivity.EventType.CREATED,
+        payload_minimal={"status": entry.status},
+    )
     return entry, True
 
 
@@ -182,6 +188,7 @@ def update_library_entry(
     if entry.version != version:
         raise VersionConflictError(entry.version)
 
+    previous_status = entry.status
     if status is not UNSET:
         if status not in UserAnime.Status.values:
             raise LibraryValidationError("Stato di visione non valido.")
@@ -211,14 +218,29 @@ def update_library_entry(
     entry.version = F("version") + 1
     entry.save()
     entry.refresh_from_db(fields=["version", "updated_at"])
+    if entry.status != previous_status:
+        UserActivity.objects.create(
+            user=user,
+            anime=entry.anime,
+            event_type=UserActivity.EventType.STATUS_CHANGED,
+            payload_minimal={"from": previous_status, "to": entry.status},
+        )
     return entry
 
 
 @transaction.atomic
 def delete_library_entry(user, anime_id: int) -> None:
-    deleted, _ = UserAnime.objects.filter(user=user, anime_id=anime_id).delete()
-    if not deleted:
+    entry = UserAnime.objects.filter(user=user, anime_id=anime_id).select_related("anime").first()
+    if entry is None:
         raise LibraryNotFoundError("Record personale non trovato.")
+    anime = entry.anime
+    entry.delete()
+    UserActivity.objects.create(
+        user=user,
+        anime=anime,
+        event_type=UserActivity.EventType.DELETED,
+        payload_minimal={},
+    )
 
 
 def _canonical_key(raw_key: str) -> str:
@@ -286,6 +308,12 @@ def increment_progress(user, anime_id: int, *, idempotency_key: str) -> dict:
             entry.refresh_from_db(fields=["progress", "version", "updated_at"])
 
             snapshot = serialize_tracking(entry)
+            UserActivity.objects.create(
+                user=user,
+                anime=entry.anime,
+                event_type=UserActivity.EventType.PROGRESS_INCREMENTED,
+                payload_minimal={"progress": entry.progress},
+            )
             IdempotencyKey.objects.create(
                 user=user,
                 action_key=action_key,

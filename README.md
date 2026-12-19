@@ -46,6 +46,7 @@ anime-rank/
 - [`docs/development/personal-tags.md`](docs/development/personal-tags.md) — tag personali privati, etichetta spoiler e filtri per libreria/ranking (v0.2)
 - [`docs/development/reviews.md`](docs/development/reviews.md) — recensioni separate dalle note, flag spoiler e visibilità (v0.2)
 - [`docs/development/collections.md`](docs/development/collections.md) — collezioni personali: ranking manuali, filtri dinamici salvati, versioni e cursori (v0.3)
+- [`docs/development/advanced-stats.md`](docs/development/advanced-stats.md) — statistiche avanzate, eventi di attività, confronto community e pagina `/stats` (v0.3)
 - [`docs/operations/backup.md`](docs/operations/backup.md) — backup PostgreSQL cifrato, gestione chiave, restore-check su database isolato
 - [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) — manutenzione, troubleshooting e recovery
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend

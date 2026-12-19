@@ -683,6 +683,99 @@
         "title": "CollectionUpdateRequest",
         "type": "object"
       },
+      "CommunityComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "aboveCount": {
+            "title": "Abovecount",
+            "type": "integer"
+          },
+          "averageDifference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagedifference"
+          },
+          "belowCount": {
+            "title": "Belowcount",
+            "type": "integer"
+          },
+          "comparedCount": {
+            "title": "Comparedcount",
+            "type": "integer"
+          },
+          "equalCount": {
+            "title": "Equalcount",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CommunityComparisonItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "comparedCount",
+          "aboveCount",
+          "belowCount",
+          "equalCount",
+          "items"
+        ],
+        "title": "CommunityComparison",
+        "type": "object"
+      },
+      "CommunityComparisonItem": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "title": "Animeid",
+            "type": "integer"
+          },
+          "difference": {
+            "title": "Difference",
+            "type": "number"
+          },
+          "externalProvider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Externalprovider"
+          },
+          "externalScore": {
+            "title": "Externalscore",
+            "type": "number"
+          },
+          "personalScore": {
+            "title": "Personalscore",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "animeId",
+          "title",
+          "personalScore",
+          "externalScore",
+          "difference"
+        ],
+        "title": "CommunityComparisonItem",
+        "type": "object"
+      },
       "DashboardCounts": {
         "additionalProperties": false,
         "properties": {
@@ -1802,6 +1895,48 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "MonthlyActivityBucket": {
+        "additionalProperties": false,
+        "properties": {
+          "completions": {
+            "title": "Completions",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "statusChanges": {
+            "title": "Statuschanges",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "completions",
+          "statusChanges"
+        ],
+        "title": "MonthlyActivityBucket",
+        "type": "object"
+      },
+      "MostWatchedGenre": {
+        "additionalProperties": false,
+        "properties": {
+          "completedCount": {
+            "title": "Completedcount",
+            "type": "integer"
+          },
+          "genre": {
+            "$ref": "#/components/schemas/GenreOut"
+          }
+        },
+        "required": [
+          "genre",
+          "completedCount"
+        ],
+        "title": "MostWatchedGenre",
+        "type": "object"
+      },
       "Priority": {
         "enum": [
           "LOW",
@@ -2295,6 +2430,17 @@
       "StatsResponse": {
         "additionalProperties": false,
         "properties": {
+          "averageCompletionDays": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagecompletiondays"
+          },
           "averageScore": {
             "anyOf": [
               {
@@ -2305,6 +2451,13 @@
               }
             ],
             "title": "Averagescore"
+          },
+          "communityComparison": {
+            "$ref": "#/components/schemas/CommunityComparison"
+          },
+          "completionSamples": {
+            "title": "Completionsamples",
+            "type": "integer"
           },
           "counts": {
             "$ref": "#/components/schemas/StatsCounts"
@@ -2328,12 +2481,40 @@
             "title": "Genrepreferences",
             "type": "array"
           },
+          "monthlyActivity": {
+            "items": {
+              "$ref": "#/components/schemas/MonthlyActivityBucket"
+            },
+            "title": "Monthlyactivity",
+            "type": "array"
+          },
+          "mostWatchedGenre": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MostWatchedGenre"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qualifiedGenrePreferences": {
+            "items": {
+              "$ref": "#/components/schemas/GenrePreference"
+            },
+            "title": "Qualifiedgenrepreferences",
+            "type": "array"
+          },
           "scoreDistribution": {
             "items": {
               "$ref": "#/components/schemas/ScoreBucket"
             },
             "title": "Scoredistribution",
             "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
           }
         },
         "required": [
@@ -2342,7 +2523,12 @@
           "estimatedMinutes",
           "entriesWithoutDuration",
           "scoreDistribution",
-          "genrePreferences"
+          "genrePreferences",
+          "qualifiedGenrePreferences",
+          "communityComparison",
+          "monthlyActivity",
+          "completionSamples",
+          "timezone"
         ],
         "title": "StatsResponse",
         "type": "object"

@@ -88,3 +88,40 @@ class IdempotencyKey(models.Model):
 
     def is_expired(self) -> bool:
         return self.expires_at <= timezone.now()
+
+
+class UserActivity(models.Model):
+    """Eventi minimi per le statistiche temporali (plan.md §15.1, v0.3).
+
+    Nessun dato sensibile (note, voti, testi) nel payload: solo stato/progresso.
+    """
+
+    class EventType(models.TextChoices):
+        CREATED = "CREATED", "Creazione"
+        STATUS_CHANGED = "STATUS_CHANGED", "Cambio stato"
+        PROGRESS_INCREMENTED = "PROGRESS_INCREMENTED", "Progresso +1"
+        DELETED = "DELETED", "Rimozione"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="activities"
+    )
+    anime = models.ForeignKey(
+        "catalog.Anime",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="activities",
+    )
+    event_type = models.CharField(max_length=30, choices=EventType.choices)
+    payload_minimal = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "user_activity"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["user", "created_at"], name="user_activity_user_created_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id}:{self.event_type}:{self.created_at.isoformat()}"
