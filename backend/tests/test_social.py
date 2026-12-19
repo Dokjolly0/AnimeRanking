@@ -537,6 +537,7 @@ def test_profile_visibility_matrix_isolation_and_no_private_leaks(
     # Reviews: solo quella FRIENDS visibile; la PRIVATA è assente; spoiler segnalato.
     assert body["reviews"] == [
         {
+            "id": body["reviews"][0]["id"],
             "animeId": anime.pk,
             "title": "Profilo Anime",
             "body": "Recensione FRIENDS di Alice",
@@ -544,6 +545,7 @@ def test_profile_visibility_matrix_isolation_and_no_private_leaks(
             "updatedAt": body["reviews"][0]["updatedAt"],
         }
     ]
+    assert isinstance(body["reviews"][0]["id"], int)
     assert "Recensione PRIVATA di Alice" not in profile.content.decode()
 
     # Collezioni: solo quelle FRIENDS, con elementi manuali e risultati dinamici.

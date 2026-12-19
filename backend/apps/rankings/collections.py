@@ -13,9 +13,11 @@ from apps.rankings.models import Collection, CollectionItem
 from apps.rankings.services import (
     RankingResult,
     RankingValidationError,
+    get_community_ranking,
     get_criterion_ranking,
     get_difference_ranking,
     get_external_ranking,
+    get_friends_ranking,
     get_hidden_gems_ranking,
     get_personal_ranking,
     normalize_genre_slugs,
@@ -28,7 +30,15 @@ from apps.tags.filters import (
     validate_owned_tag_ids,
 )
 
-SUPPORTED_SOURCES = ("personal", "external", "criterion", "difference", "hidden-gems")
+SUPPORTED_SOURCES = (
+    "personal",
+    "external",
+    "criterion",
+    "difference",
+    "hidden-gems",
+    "friends",
+    "community",
+)
 ALLOWED_CONFIG_KEYS = {
     "schemaVersion",
     "source",
@@ -516,6 +526,10 @@ def resolve_dynamic_collection(
                 ),
                 None,
             )
+        if source == "friends":
+            return get_friends_ranking(user, **common), None
+        if source == "community":
+            return get_community_ranking(user, **common), None
         if source == "hidden-gems":
             return (
                 get_hidden_gems_ranking(

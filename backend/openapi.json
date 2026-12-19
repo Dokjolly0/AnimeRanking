@@ -795,6 +795,155 @@
         "title": "CommunityComparisonItem",
         "type": "object"
       },
+      "CommunityRatingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "title": "Animeid",
+            "type": "integer"
+          },
+          "averageScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagescore"
+          },
+          "eligibleCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligiblecount"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "sufficient": {
+            "title": "Sufficient",
+            "type": "boolean"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "animeId",
+          "enabled",
+          "threshold",
+          "sufficient"
+        ],
+        "title": "CommunityRatingOut",
+        "type": "object"
+      },
+      "CompareItemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "title": "Animeid",
+            "type": "integer"
+          },
+          "difference": {
+            "title": "Difference",
+            "type": "number"
+          },
+          "myScore": {
+            "title": "Myscore",
+            "type": "number"
+          },
+          "theirScore": {
+            "title": "Theirscore",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "titleOriginal": {
+            "default": "",
+            "title": "Titleoriginal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "animeId",
+          "title",
+          "myScore",
+          "theirScore",
+          "difference"
+        ],
+        "title": "CompareItemOut",
+        "type": "object"
+      },
+      "CompareOut": {
+        "additionalProperties": false,
+        "properties": {
+          "affinity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Affinity"
+          },
+          "affinityMinCommon": {
+            "title": "Affinitymincommon",
+            "type": "integer"
+          },
+          "averageDifference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagedifference"
+          },
+          "commonCount": {
+            "title": "Commoncount",
+            "type": "integer"
+          },
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompareItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "displayName",
+          "commonCount",
+          "affinityMinCommon",
+          "items"
+        ],
+        "title": "CompareOut",
+        "type": "object"
+      },
       "DashboardCounts": {
         "additionalProperties": false,
         "properties": {
@@ -1572,6 +1721,63 @@
           "since"
         ],
         "title": "FriendOut",
+        "type": "object"
+      },
+      "FriendRatingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "displayName",
+          "score"
+        ],
+        "title": "FriendRatingOut",
+        "type": "object"
+      },
+      "FriendRatingsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "title": "Animeid",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FriendRatingOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "animeId",
+          "items"
+        ],
+        "title": "FriendRatingsOut",
         "type": "object"
       },
       "FriendRequestOut": {
@@ -2954,6 +3160,28 @@
             "title": "Animeid",
             "type": "integer"
           },
+          "communityScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Communityscore"
+          },
+          "communityVoteCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Communityvotecount"
+          },
           "criterionKey": {
             "anyOf": [
               {
@@ -3034,6 +3262,28 @@
           "format": {
             "title": "Format",
             "type": "string"
+          },
+          "friendsScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Friendsscore"
+          },
+          "friendsVoteCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Friendsvotecount"
           },
           "personalScore": {
             "anyOf": [
@@ -3185,6 +3435,91 @@
         ],
         "title": "ReleaseStatus",
         "type": "string"
+      },
+      "ReportCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "targetId": {
+            "minimum": 1,
+            "title": "Targetid",
+            "type": "integer"
+          },
+          "targetType": {
+            "title": "Targettype",
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetType",
+          "targetId",
+          "reason"
+        ],
+        "title": "ReportCreateRequest",
+        "type": "object"
+      },
+      "ReportOut": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "resolvedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolvedat"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "targetId": {
+            "title": "Targetid",
+            "type": "integer"
+          },
+          "targetType": {
+            "title": "Targettype",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "targetType",
+          "targetId",
+          "reason",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ReportOut",
+        "type": "object"
       },
       "ReviewOut": {
         "additionalProperties": false,
@@ -3440,6 +3775,17 @@
             "title": "Animeid",
             "type": "integer"
           },
+          "communityScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Communityscore"
+          },
           "difference": {
             "anyOf": [
               {
@@ -3472,6 +3818,17 @@
               }
             ],
             "title": "Externalscore"
+          },
+          "friendsScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Friendsscore"
           },
           "personalScore": {
             "anyOf": [
@@ -3764,6 +4121,10 @@
             "title": "Body",
             "type": "string"
           },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
           "spoiler": {
             "title": "Spoiler",
             "type": "boolean"
@@ -3779,6 +4140,7 @@
           }
         },
         "required": [
+          "id",
           "animeId",
           "title",
           "body",
@@ -4650,6 +5012,80 @@
         "summary": "Get Anime",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/anime/{anime_id}/community-rating": {
+      "get": {
+        "operationId": "api_community_anime_community_rating_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityRatingOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Anime Community Rating View",
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v1/anime/{anime_id}/friends-ratings": {
+      "get": {
+        "operationId": "api_community_anime_friend_ratings_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendRatingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Anime Friend Ratings View",
+        "tags": [
+          "community"
         ]
       }
     },
@@ -6908,6 +7344,43 @@
         ]
       }
     },
+    "/api/v1/reports": {
+      "post": {
+        "operationId": "api_community_create_report_view",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Create Report View",
+        "tags": [
+          "community"
+        ]
+      }
+    },
     "/api/v1/stats/me": {
       "get": {
         "operationId": "api_stats_my_stats",
@@ -7161,6 +7634,43 @@
         "summary": "User Profile View",
         "tags": [
           "social"
+        ]
+      }
+    },
+    "/api/v1/users/{username}/compare": {
+      "get": {
+        "operationId": "api_community_compare_users_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Compare Users View",
+        "tags": [
+          "community"
         ]
       }
     }

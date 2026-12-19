@@ -14,6 +14,12 @@ from apps.catalog.normalization import normalize_title
 from apps.library.models import UserAnime
 from apps.library.services import tenths_to_score
 from apps.ratings.models import RatingCriterion
+from apps.social.community import (
+    COMMUNITY_MIN_CONTRIBUTORS,
+    community_feature_enabled,
+    eligible_community_totals,
+    visible_friend_ids,
+)
 from apps.tags.filters import (
     SPOILER_TAG_MODES,
     TAG_MODES,
@@ -203,6 +209,320 @@ def _external_snapshot(anime: Anime, *, provider: str | None):
         if rating.normalized_score is not None:
             return ref, rating
     return None, None
+
+
+def _ranking_average_score(sum_tenths: int, count: int) -> float:
+    average = (Decimal(sum_tenths) / Decimal(count) / Decimal("10")).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    return float(average)
+
+
+def get_friends_ranking(
+    user,
+    *,
+    genres: tuple[str, ...] = (),
+    genre_mode: str = "all",
+    status: str | None = None,
+    favorite: bool | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    anime_format: str | None = None,
+    tag_ids: tuple[int, ...] = (),
+    tag_mode: str = "all",
+    spoiler_tags: str = "include",
+    limit: int = 20,
+    after: dict | None = None,
+) -> RankingResult:
+    """Ranking degli amici: media semplice dei voti visibili dei propri amici."""
+    validate_common(
+        genres=genres,
+        genre_mode=genre_mode,
+        year_from=year_from,
+        year_to=year_to,
+        limit=limit,
+    )
+    _validate_tag_args(user, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags)
+    if status is not None and status not in UserAnime.Status.values:
+        raise RankingValidationError("Stato personale non valido.")
+    if anime_format is not None and anime_format not in Anime.Format.values:
+        raise RankingValidationError("Formato non valido.")
+
+    friend_ids = visible_friend_ids(user)
+    aggregates: dict[int, dict] = {}
+    if friend_ids:
+        entries_qs = UserAnime.objects.filter(
+            user_id__in=friend_ids, score_tenths__isnull=False
+        ).select_related("anime")
+        entries_qs = _apply_common_filters(
+            entries_qs,
+            anime_path="anime",
+            genres=genres,
+            genre_mode=genre_mode,
+            year_from=year_from,
+            year_to=year_to,
+            anime_format=anime_format,
+        )
+        for entry in entries_qs:
+            bucket = aggregates.get(entry.anime_id)
+            if bucket is None:
+                aggregates[entry.anime_id] = {
+                    "anime": entry.anime,
+                    "sum_tenths": entry.score_tenths,
+                    "count": 1,
+                }
+            else:
+                bucket["sum_tenths"] += entry.score_tenths
+                bucket["count"] += 1
+
+    if aggregates and (
+        status is not None or favorite is not None or tag_ids or spoiler_tags != "include"
+    ):
+        requester_qs = UserAnime.objects.filter(user=user, anime_id__in=list(aggregates))
+        if status is not None:
+            requester_qs = requester_qs.filter(status=status)
+        if favorite is not None:
+            requester_qs = requester_qs.filter(favorite=favorite)
+        requester_qs = apply_entry_tag_filters(
+            requester_qs, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags
+        )
+        allowed = set(requester_qs.values_list("anime_id", flat=True))
+        aggregates = {key: value for key, value in aggregates.items() if key in allowed}
+
+    rows: list[dict] = []
+    for anime_id, bucket in aggregates.items():
+        from fractions import Fraction
+
+        rows.append(
+            {
+                **bucket,
+                "anime_id": anime_id,
+                "title_key": _display_title_key(bucket["anime"]),
+                "average": Fraction(bucket["sum_tenths"], bucket["count"]),
+            }
+        )
+    rows.sort(
+        key=lambda row: (-row["average"], -row["count"], row["title_key"], row["anime_id"])
+    )
+    total = len(rows)
+    offset = int(after["offset"]) if after else 0
+    if after:
+        from fractions import Fraction
+
+        cursor_avg = Fraction(int(after["sum_tenths"]), int(after["friends_count"]))
+        cursor_count = int(after["friends_count"])
+        cursor_title = str(after["title_key"])
+        cursor_id = int(after["anime_id"])
+        rows = [
+            row
+            for row in rows
+            if (
+                row["average"] < cursor_avg
+                or (
+                    row["average"] == cursor_avg
+                    and (
+                        row["count"] < cursor_count
+                        or (
+                            row["count"] == cursor_count
+                            and (
+                                row["title_key"] > cursor_title
+                                or (
+                                    row["title_key"] == cursor_title
+                                    and row["anime_id"] > cursor_id
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        ]
+    page_rows = rows[: limit + 1]
+    has_more = len(page_rows) > limit
+    page_rows = page_rows[:limit]
+    items: list[dict] = []
+    for index, row in enumerate(page_rows):
+        item = _serialize_base(row["anime"])
+        item.update(
+            {
+                "rank": offset + index + 1,
+                "personal_score": None,
+                "external_score": None,
+                "friends_score": _ranking_average_score(row["sum_tenths"], row["count"]),
+                "friends_vote_count": row["count"],
+            }
+        )
+        items.append(item)
+    next_payload = None
+    if has_more and page_rows:
+        last = page_rows[-1]
+        next_payload = {
+            "sum_tenths": last["sum_tenths"],
+            "friends_count": last["count"],
+            "title_key": last["title_key"],
+            "anime_id": last["anime_id"],
+            "offset": offset + len(page_rows),
+        }
+    return RankingResult(
+        items=items,
+        total=total,
+        scope="friends-ratings:visible-friends",
+        next_payload=next_payload,
+    )
+
+
+def get_community_ranking(
+    user,
+    *,
+    genres: tuple[str, ...] = (),
+    genre_mode: str = "all",
+    status: str | None = None,
+    favorite: bool | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    anime_format: str | None = None,
+    tag_ids: tuple[int, ...] = (),
+    tag_mode: str = "all",
+    spoiler_tags: str = "include",
+    limit: int = 20,
+    after: dict | None = None,
+) -> RankingResult:
+    """Ranking community interna: media semplice sui soli voti con consenso, soglia 5."""
+    from fractions import Fraction
+
+    validate_common(
+        genres=genres,
+        genre_mode=genre_mode,
+        year_from=year_from,
+        year_to=year_to,
+        limit=limit,
+    )
+    _validate_tag_args(user, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags)
+    if status is not None and status not in UserAnime.Status.values:
+        raise RankingValidationError("Stato personale non valido.")
+    if anime_format is not None and anime_format not in Anime.Format.values:
+        raise RankingValidationError("Formato non valido.")
+    if not community_feature_enabled():
+        raise RankingValidationError("Community interna non attiva.")
+
+    totals = {
+        anime_id: data
+        for anime_id, data in eligible_community_totals().items()
+        if data["contributor_count"] >= COMMUNITY_MIN_CONTRIBUTORS
+    }
+    aggregate_rows: list[dict] = []
+    if totals:
+        anime_qs = Anime.objects.filter(pk__in=list(totals)).prefetch_related("titles")
+        if genres:
+            if genre_mode == "all":
+                for slug in genres:
+                    anime_qs = anime_qs.filter(genres__slug=slug)
+            else:
+                anime_qs = anime_qs.filter(genres__slug__in=genres).distinct()
+        if year_from is not None:
+            anime_qs = anime_qs.filter(start_date__year__gte=year_from)
+        if year_to is not None:
+            anime_qs = anime_qs.filter(start_date__year__lte=year_to)
+        if anime_format is not None:
+            anime_qs = anime_qs.filter(format=anime_format)
+        allowed_filters_active = bool(
+            status is not None
+            or favorite is not None
+            or tag_ids
+            or spoiler_tags != "include"
+        )
+        allowed_ids: set[int] | None = None
+        if allowed_filters_active:
+            requester_qs = UserAnime.objects.filter(user=user, anime_id__in=list(totals))
+            if status is not None:
+                requester_qs = requester_qs.filter(status=status)
+            if favorite is not None:
+                requester_qs = requester_qs.filter(favorite=favorite)
+            requester_qs = apply_entry_tag_filters(
+                requester_qs, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags
+            )
+            allowed_ids = set(requester_qs.values_list("anime_id", flat=True))
+        for anime in anime_qs:
+            if allowed_ids is not None and anime.pk not in allowed_ids:
+                continue
+            data = totals[anime.pk]
+            aggregate_rows.append(
+                {
+                    "anime": anime,
+                    "anime_id": anime.pk,
+                    "sum_tenths": data["sum_tenths"],
+                    "count": data["contributor_count"],
+                    "title_key": _display_title_key(anime),
+                    "average": Fraction(data["sum_tenths"], data["contributor_count"]),
+                }
+            )
+    aggregate_rows.sort(
+        key=lambda row: (-row["average"], -row["count"], row["title_key"], row["anime_id"])
+    )
+    total = len(aggregate_rows)
+    offset = int(after["offset"]) if after else 0
+    if after:
+        cursor_avg = Fraction(int(after["sum_tenths"]), int(after["contributor_count"]))
+        cursor_count = int(after["contributor_count"])
+        cursor_title = str(after["title_key"])
+        cursor_id = int(after["anime_id"])
+        aggregate_rows = [
+            row
+            for row in aggregate_rows
+            if (
+                row["average"] < cursor_avg
+                or (
+                    row["average"] == cursor_avg
+                    and (
+                        row["count"] < cursor_count
+                        or (
+                            row["count"] == cursor_count
+                            and (
+                                row["title_key"] > cursor_title
+                                or (
+                                    row["title_key"] == cursor_title
+                                    and row["anime_id"] > cursor_id
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        ]
+    page_rows = aggregate_rows[: limit + 1]
+    has_more = len(page_rows) > limit
+    page_rows = page_rows[:limit]
+    items: list[dict] = []
+    for index, row in enumerate(page_rows):
+        item = _serialize_base(row["anime"])
+        item.update(
+            {
+                "rank": offset + index + 1,
+                "personal_score": None,
+                "external_score": None,
+                "community_score": _ranking_average_score(row["sum_tenths"], row["count"]),
+                "community_vote_count": row["count"],
+            }
+        )
+        items.append(item)
+    next_payload = None
+    if has_more and page_rows:
+        last = page_rows[-1]
+        next_payload = {
+            "sum_tenths": last["sum_tenths"],
+            "contributor_count": last["count"],
+            "title_key": last["title_key"],
+            "anime_id": last["anime_id"],
+            "offset": offset + len(page_rows),
+        }
+    return RankingResult(
+        items=items,
+        total=total,
+        scope=(
+            "community-internal:consented-votes:"
+            f"minContributors={COMMUNITY_MIN_CONTRIBUTORS}"
+        ),
+        next_payload=next_payload,
+    )
 
 
 def get_difference_ranking(

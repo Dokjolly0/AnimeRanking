@@ -328,7 +328,7 @@ def test_ranking_pagination_cursor_tampering_and_validation(dataset) -> None:
         "/api/v1/rankings?source=personal&genreMode=or",
         "/api/v1/rankings?source=personal&genres=inesistente",
         "/api/v1/rankings?source=personal&yearFrom=2024&yearTo=2020",
-        "/api/v1/rankings?source=friends",
+        "/api/v1/rankings?source=sconosciuta",
         "/api/v1/rankings?source=personal&format=UNKNOWN_INVALID",
         "/api/v1/rankings?source=personal&yearFrom=abc",
     ):

@@ -16,6 +16,8 @@ ADMIN_GROUP_PERMISSIONS = (
     ("social", "view_invite"),
     ("social", "add_invite"),
     ("social", "change_invite"),
+    ("social", "view_contentreport"),
+    ("social", "change_contentreport"),
 )
 
 

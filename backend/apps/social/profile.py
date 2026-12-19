@@ -82,6 +82,8 @@ def _build_collections(requester, target) -> list[dict]:
                         "external_score": None,
                         "difference": None,
                         "external_provider": None,
+                        "friends_score": None,
+                        "community_score": None,
                     }
                 )
         else:
@@ -98,6 +100,8 @@ def _build_collections(requester, target) -> list[dict]:
                             "external_score": row.get("external_score"),
                             "difference": row.get("difference"),
                             "external_provider": row.get("external_provider"),
+                            "friends_score": row.get("friends_score"),
+                            "community_score": row.get("community_score"),
                         }
                     )
             except CollectionError:
@@ -219,7 +223,7 @@ def build_profile(requester, username: str) -> dict:
     reviews = None
     if graph.can_view(requester, target, privacy.reviews_visibility):
         rows = (
-            Review.objects.filter(user_anime__user=target)
+            Review.objects.filter(user_anime__user=target, hidden_by_moderation=False)
             .select_related("user_anime__anime")
             .order_by("-updated_at", "-id")
         )
@@ -229,6 +233,7 @@ def build_profile(requester, username: str) -> dict:
                 continue
             reviews.append(
                 {
+                    "id": review.pk,
                     "anime_id": review.user_anime.anime_id,
                     "title": review.user_anime.anime.title_display,
                     "body": review.body,

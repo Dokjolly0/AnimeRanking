@@ -16,9 +16,11 @@ from apps.library.models import UserAnime
 from apps.rankings.services import (
     RankingValidationError,
     filters_fingerprint,
+    get_community_ranking,
     get_criterion_ranking,
     get_difference_ranking,
     get_external_ranking,
+    get_friends_ranking,
     get_hidden_gems_ranking,
     get_personal_ranking,
     normalize_genre_slugs,
@@ -57,6 +59,10 @@ class RankingItemOut(APISchema):
     criterion_score: float | None = None
     difference: float | None = None
     external_popularity: float | None = None
+    friends_score: float | None = None
+    friends_vote_count: int | None = None
+    community_score: float | None = None
+    community_vote_count: int | None = None
 
 
 class RankingResponse(APISchema):
@@ -109,11 +115,19 @@ def rankings_view(
     cursor: str | None = Query(default=None),  # noqa: B008
 ):
     source = source.strip().lower()
-    if source not in ("personal", "external", "criterion", "difference", "hidden-gems"):
+    if source not in (
+        "personal",
+        "external",
+        "criterion",
+        "difference",
+        "hidden-gems",
+        "friends",
+        "community",
+    ):
         _raise_ranking_error(
             RankingValidationError(
                 "Sorgente non supportata: usare personal, external, criterion, "
-                "difference oppure hidden-gems."
+                "difference, hidden-gems, friends oppure community."
             )
         )
     genre_mode = genre_mode.strip().lower()
@@ -261,6 +275,23 @@ def rankings_view(
                 "title_key": payload["title_key"],
                 "anime_id": payload["anime_id"],
             }
+        elif source in ("friends", "community"):
+            counter_key = "friends_count" if source == "friends" else "contributor_count"
+            if not (
+                isinstance(payload.get("sum_tenths"), int)
+                and isinstance(payload.get(counter_key), int)
+                and payload.get(counter_key, 0) >= 1
+                and isinstance(payload.get("title_key"), str)
+                and isinstance(payload.get("anime_id"), int)
+            ):
+                raise _invalid_cursor()
+            after = {
+                "offset": payload["offset"],
+                "sum_tenths": payload["sum_tenths"],
+                counter_key: payload[counter_key],
+                "title_key": payload["title_key"],
+                "anime_id": payload["anime_id"],
+            }
         else:
             if not (
                 isinstance(payload.get("normalized_score"), str)
@@ -328,6 +359,38 @@ def rankings_view(
                 anime_format=format_value,
                 provider=provider,
                 difference_sign=difference_sign,
+                tag_ids=tag_ids,
+                tag_mode=tag_mode_value,
+                spoiler_tags=spoiler_tags_value,
+                limit=limit,
+                after=after,
+            )
+        elif source == "friends":
+            result = get_friends_ranking(
+                request.user,
+                genres=genre_slugs,
+                genre_mode=genre_mode,
+                status=status_value,
+                favorite=favorite,
+                year_from=year_from,
+                year_to=year_to,
+                anime_format=format_value,
+                tag_ids=tag_ids,
+                tag_mode=tag_mode_value,
+                spoiler_tags=spoiler_tags_value,
+                limit=limit,
+                after=after,
+            )
+        elif source == "community":
+            result = get_community_ranking(
+                request.user,
+                genres=genre_slugs,
+                genre_mode=genre_mode,
+                status=status_value,
+                favorite=favorite,
+                year_from=year_from,
+                year_to=year_to,
+                anime_format=format_value,
                 tag_ids=tag_ids,
                 tag_mode=tag_mode_value,
                 spoiler_tags=spoiler_tags_value,

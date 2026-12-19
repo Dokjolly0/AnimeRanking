@@ -158,6 +158,7 @@ class SharedStatsOut(APISchema):
 
 
 class SharedReviewOut(APISchema):
+    id: int
     anime_id: int
     title: str
     body: str
@@ -173,6 +174,8 @@ class SharedCollectionItemOut(APISchema):
     external_score: float | None = None
     difference: float | None = None
     external_provider: str | None = None
+    friends_score: float | None = None
+    community_score: float | None = None
 
 
 class SharedCollectionOut(APISchema):

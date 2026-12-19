@@ -320,6 +320,23 @@ def collection_results_view(
                 "title_key": payload["title_key"],
                 "anime_id": payload["anime_id"],
             }
+        elif source in ("friends", "community"):
+            counter_key = "friends_count" if source == "friends" else "contributor_count"
+            if not (
+                isinstance(payload.get("sum_tenths"), int)
+                and isinstance(payload.get(counter_key), int)
+                and payload.get(counter_key, 0) >= 1
+                and isinstance(payload.get("title_key"), str)
+                and isinstance(payload.get("anime_id"), int)
+            ):
+                raise _invalid_cursor()
+            after = {
+                "offset": payload["offset"],
+                "sum_tenths": payload["sum_tenths"],
+                counter_key: payload[counter_key],
+                "title_key": payload["title_key"],
+                "anime_id": payload["anime_id"],
+            }
         else:
             if not (
                 isinstance(payload.get("normalized_score"), str)

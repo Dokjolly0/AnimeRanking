@@ -6,6 +6,8 @@ from ninja.errors import HttpError
 from api.auth import router as auth_router
 from api.catalog import router as catalog_router
 from api.collections import router as collections_router
+from api.community import anime_router as community_anime_router
+from api.community import router as community_router
 from api.dashboard import router as dashboard_router
 from api.errors import handle_http_error
 from api.health import router as health_router
@@ -41,6 +43,7 @@ api.add_router("/health", health_router)
 api.add_router("/auth", auth_router)
 api.add_router("/me", me_router)
 api.add_router("/anime", catalog_router)
+api.add_router("/anime", community_anime_router)
 api.add_router("/library", library_router)
 api.add_router("/library", ratings_library_router)
 api.add_router("/library", tags_library_router)
@@ -54,3 +57,4 @@ api.add_router("/imports", imports_router)
 api.add_router("/invites", invites_router)
 api.add_router("/me", social_me_router)
 api.add_router("", social_router)
+api.add_router("", community_router)

@@ -23,6 +23,7 @@ from apps.accounts.services import (
 from apps.catalog.services import create_manual_anime
 from apps.library.models import IdempotencyKey, UserAnime
 from apps.library.services import create_library_entry, increment_progress
+from apps.ops.services import update_app_settings
 from apps.rankings.collections import (
     CollectionVersionConflictError,
     add_collection_item,
@@ -30,6 +31,13 @@ from apps.rankings.collections import (
     reorder_collection,
 )
 from apps.rankings.models import Collection, CollectionItem
+from apps.social.graph import GraphValidationError, send_friend_request
+from apps.social.models import Friendship
+from apps.social.services import (
+    InviteInvalidError,
+    create_invite,
+    redeem_invite,
+)
 
 pytestmark = [
     pytest.mark.django_db(transaction=True),
@@ -199,6 +207,58 @@ def test_concurrent_collection_reorder_rejects_stale_version(owner) -> None:
     assert [anime_id for _, anime_id in positions] == [
         item.anime_id for item in successes[0].items.order_by("position")
     ]
+
+
+def test_opposite_friend_requests_concurrently_only_one_succeeds() -> None:
+    alice = make_user("friend_a")
+    bob = make_user("friend_b")
+    results = _run_concurrently(
+        [
+            lambda: send_friend_request(User.objects.get(pk=alice.pk), "friend_b"),
+            lambda: send_friend_request(User.objects.get(pk=bob.pk), "friend_a"),
+        ]
+    )
+    successes = [value for status, value in results if status == "ok"]
+    errors = [value for status, value in results if status == "error"]
+    assert len(successes) == 1, results
+    assert len(errors) == 1, results
+    assert isinstance(errors[0], GraphValidationError), errors[0]
+    friendships = list(Friendship.objects.all())
+    assert len(friendships) == 1
+    friendship = friendships[0]
+    assert friendship.status == "PENDING"
+    assert friendship.user_low_id < friendship.user_high_id
+    assert friendship.requested_by_id in (friendship.user_low_id, friendship.user_high_id)
+
+
+def test_same_invite_redeemed_concurrently_only_once(owner) -> None:
+    update_app_settings(owner, registration_mode="INVITE_ONLY")
+    invite, token = create_invite(owner)
+
+    def redeem(username: str):
+        return redeem_invite(
+            token=token,
+            username=username,
+            email=f"{username}@example.com",
+            password="Concurrency-Pass!2026",
+            display_name=username,
+        )
+
+    results = _run_concurrently(
+        [
+            lambda: redeem("invite_one"),
+            lambda: redeem("invite_two"),
+        ]
+    )
+    successes = [value for status, value in results if status == "ok"]
+    errors = [value for status, value in results if status == "error"]
+    assert len(successes) == 1, results
+    assert len(errors) == 1, results
+    assert isinstance(errors[0], InviteInvalidError), errors[0]
+    invite.refresh_from_db()
+    assert invite.redeemed_by_id == successes[0].pk
+    assert invite.redeemed_at is not None
+    assert User.objects.filter(username__in=["invite_one", "invite_two"]).count() == 1
 
 
 def test_score_conversion_is_independent_from_concurrency(owner) -> None:

@@ -366,7 +366,11 @@ export default function CollectionDetailPage() {
           ? "Sopra/sotto community esterna"
           : results?.source === "hidden-gems"
             ? "Hidden gems"
-            : "Ranking personale";
+            : results?.source === "friends"
+              ? "Ranking amici"
+              : results?.source === "community"
+                ? "Community interna"
+                : "Ranking personale";
 
   return (
     <div className="space-y-6">
@@ -604,6 +608,16 @@ export default function CollectionDetailPage() {
                     Titoli con snapshot esterno nel catalogo locale che rispettano le soglie salvate di voto minimo, popolarità massima e voti minimi; non è l&apos;intero catalogo del provider.
                   </p>
                 ) : null}
+                {results.source === "friends" ? (
+                  <p>
+                    Media semplice dei voti visibili degli amici accettati non bloccati; richieste pendenti e voti privati esclusi.
+                  </p>
+                ) : null}
+                {results.source === "community" ? (
+                  <p>
+                    Media semplice dei voti con consenso aggregato esplicito, solo titoli con almeno 5 contribuenti distinti.
+                  </p>
+                ) : null}
                 {results.source === "personal" ? (
                   <p>Calcolato sui tuoi titoli con voto personale, dopo i filtri salvati.</p>
                 ) : null}
@@ -635,11 +649,15 @@ export default function CollectionDetailPage() {
                 const score =
                   results.source === "difference"
                     ? item.difference
-                    : results.source === "external" || results.source === "hidden-gems"
-                      ? item.externalScore
-                      : results.source === "criterion"
-                        ? item.criterionScore
-                        : item.personalScore;
+                    : results.source === "friends"
+                      ? item.friendsScore
+                      : results.source === "community"
+                        ? item.communityScore
+                        : results.source === "external" || results.source === "hidden-gems"
+                          ? item.externalScore
+                          : results.source === "criterion"
+                            ? item.criterionScore
+                            : item.personalScore;
                 return (
                   <li
                     key={`${item.animeId}-${item.rank}`}
@@ -678,8 +696,15 @@ export default function CollectionDetailPage() {
                             results.source === "difference" && item.externalScore != null
                               ? `Esterno: ${formatScore(item.externalScore)}`
                               : null,
-                            !["external", "difference", "hidden-gems"].includes(results.source) &&
-                            item.personalScore != null
+                            results.source === "friends" && item.friendsVoteCount != null
+                              ? `${item.friendsVoteCount} ${item.friendsVoteCount === 1 ? "amico" : "amici"}`
+                              : null,
+                            results.source === "community" && item.communityVoteCount != null
+                              ? `${item.communityVoteCount} contribuenti`
+                              : null,
+                            !["external", "difference", "hidden-gems", "friends", "community"].includes(
+                              results.source,
+                            ) && item.personalScore != null
                               ? `Voto personale: ${formatScore(item.personalScore)}`
                               : null,
                           ]
@@ -698,11 +723,15 @@ export default function CollectionDetailPage() {
                         <p className="text-xs text-muted">
                           {results.source === "difference"
                             ? "Differenza"
-                            : results.source === "external" || results.source === "hidden-gems"
-                              ? "Voto esterno"
-                              : results.source === "criterion"
-                                ? "Voto criterio"
-                                : "Voto personale"}
+                            : results.source === "friends"
+                              ? "Media amici"
+                              : results.source === "community"
+                                ? "Media community"
+                                : results.source === "external" || results.source === "hidden-gems"
+                                  ? "Voto esterno"
+                                  : results.source === "criterion"
+                                    ? "Voto criterio"
+                                    : "Voto personale"}
                         </p>
                       </div>
                     </div>

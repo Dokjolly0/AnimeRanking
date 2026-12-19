@@ -15,8 +15,29 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": E2E_DB_PATH,
+        "OPTIONS": {"timeout": 30},
     }
 }
+
+# WAL + busy_timeout: il dev server Django è multi-thread e il frontend può
+# inviare richieste concorrenti (es. mutate + aggiornamenti sessione); senza
+# WAL SQLite può rispondere "database is locked" in modo intermittente.
+from django.db.backends.signals import connection_created  # noqa: E402
+
+
+def _configure_sqlite_for_e2e(sender, connection, **kwargs) -> None:
+    if connection.vendor != "sqlite":
+        return
+    with connection.cursor() as cursor:
+        cursor.execute("PRAGMA journal_mode=WAL;")
+        cursor.execute("PRAGMA busy_timeout=30000;")
+
+
+connection_created.connect(
+    _configure_sqlite_for_e2e,
+    dispatch_uid="config.settings.e2e.sqlite_wal",
+    weak=False,
+)
 
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 ACCOUNT_RATE_LIMITS = False

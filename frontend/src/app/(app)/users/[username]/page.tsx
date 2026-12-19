@@ -9,6 +9,7 @@ import { getCsrfToken } from "@/lib/api/auth";
 import { api, type components } from "@/lib/api/client";
 
 type ProfileOut = components["schemas"]["ProfileOut"];
+type CompareOut = components["schemas"]["CompareOut"];
 
 const STATUS_LABELS: Record<string, string> = {
   PLANNING: "Da guardare",
@@ -63,6 +64,13 @@ export default function UserProfilePage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [sending, setSending] = useState(false);
+  const [compare, setCompare] = useState<CompareOut | null>(null);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
+  const [reportDrafts, setReportDrafts] = useState<Record<number, string>>({});
+  const [reportBusyId, setReportBusyId] = useState<number | null>(null);
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!username) return;
@@ -98,6 +106,62 @@ export default function UserProfilePage() {
       active = false;
     };
   }, [reloadKey, router, username]);
+
+  async function handleCompare() {
+    if (!profile) return;
+    setCompareLoading(true);
+    setCompareError(null);
+    try {
+      const { data, response, error: apiError } = await api.GET(
+        "/api/v1/users/{username}/compare",
+        { params: { path: { username: profile.username } } },
+      );
+      if (response.status === 200 && data) {
+        setCompare(data);
+      } else if (response.status === 404) {
+        setCompare(null);
+        setCompareError("Confronto non disponibile con le attuali impostazioni di privacy.");
+      } else {
+        setCompareError(extractError(apiError, "Impossibile calcolare il confronto. Riprova."));
+      }
+    } catch {
+      setCompareError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setCompareLoading(false);
+    }
+  }
+
+  async function submitReport(reviewId: number) {
+    const reason = (reportDrafts[reviewId] ?? "").trim();
+    setReportNotice(null);
+    setReportError(null);
+    if (!reason) {
+      setReportError("Inserisci il motivo della segnalazione.");
+      return;
+    }
+    setReportBusyId(reviewId);
+    try {
+      const csrfToken = await getCsrfToken();
+      const { response, error: apiError } = await api.POST("/api/v1/reports", {
+        body: { targetType: "REVIEW", targetId: reviewId, reason },
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if (response.status === 201) {
+        setReportDrafts((previous) => ({ ...previous, [reviewId]: "" }));
+        setReportNotice("Segnalazione inviata. Il contenuto verrà valutato dalla moderazione.");
+      } else if (response.status === 401) {
+        router.replace("/login");
+      } else if (response.status === 404) {
+        setReportError("Contenuto non disponibile o non più visibile.");
+      } else {
+        setReportError(extractError(apiError, "Impossibile inviare la segnalazione."));
+      }
+    } catch {
+      setReportError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setReportBusyId(null);
+    }
+  }
 
   async function handleFriendRequest() {
     if (!profile) return;
@@ -241,6 +305,15 @@ export default function UserProfilePage() {
                 Gestisci privacy
               </Link>
             ) : null}
+            {!profile.isSelf ? (
+              <Button
+                variant="secondary"
+                onClick={() => void handleCompare()}
+                disabled={compareLoading}
+              >
+                {compareLoading ? "Confronto…" : "Confronta i vostri voti"}
+              </Button>
+            ) : null}
             {!profile.isSelf && profile.relation === "NONE" ? (
               <Button onClick={() => void handleFriendRequest()} disabled={sending}>
                 {sending ? "Invio…" : "Chiedi amicizia"}
@@ -257,6 +330,88 @@ export default function UserProfilePage() {
           </div>
         </div>
       </header>
+
+      {compareError ? (
+        <div role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-100">
+          {compareError}
+        </div>
+      ) : null}
+
+      {compare ? (
+        <section aria-labelledby="titolo-confronto-voti" className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+          <h2 id="titolo-confronto-voti" className="text-lg font-semibold">
+            Confronto con @{compare.username}
+          </h2>
+          <p className="mt-1 text-xs text-muted">
+            Titoli valutati da entrambi con voti visibili. Differenza = tuo voto − voto di {compare.displayName}.
+          </p>
+          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-border bg-background/40 p-3">
+              <dt className="text-xs text-muted">Titoli in comune</dt>
+              <dd className="mt-1 text-2xl font-semibold tabular-nums">{compare.commonCount}</dd>
+            </div>
+            <div className="rounded-xl border border-border bg-background/40 p-3">
+              <dt className="text-xs text-muted">Differenza media</dt>
+              <dd className="mt-1 text-2xl font-semibold tabular-nums">
+                {formatScore(compare.averageDifference)}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-border bg-background/40 p-3">
+              <dt className="text-xs text-muted">Affinità indicativa</dt>
+              <dd className="mt-1 text-2xl font-semibold tabular-nums">
+                {compare.affinity === null ? "—" : `${formatScore(compare.affinity)}/100`}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-border bg-background/40 p-3">
+              <dt className="text-xs text-muted">Soglia affinità</dt>
+              <dd className="mt-1 text-2xl font-semibold tabular-nums">
+                {compare.affinityMinCommon} titoli
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-xs text-muted">
+            L&apos;affinità è solo un indicatore illustrativo (100 × (1 − errore medio assoluto / 9)) mostrato con almeno {compare.affinityMinCommon} titoli in comune; non è una previsione psicologica né una garanzia di gusti simili.
+          </p>
+          {compare.items.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">Nessun titolo valutato da entrambi.</p>
+          ) : (
+            <ul className="mt-4 space-y-2">
+              {compare.items.map((item) => (
+                <li
+                  key={item.animeId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background/40 px-3 py-2 text-sm"
+                >
+                  <Link
+                    href={`/anime/${item.animeId}`}
+                    className="font-medium hover:text-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong"
+                  >
+                    {item.title}
+                  </Link>
+                  <span className="text-muted">
+                    Tuo {formatScore(item.myScore)} · {compare.displayName}{" "}
+                    {formatScore(item.theirScore)} ·{" "}
+                    <span className="font-medium text-foreground">
+                      {item.difference > 0 ? "+" : item.difference < 0 ? "−" : ""}
+                      {formatScore(Math.abs(item.difference))}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+
+      {reportError ? (
+        <div role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-100">
+          {reportError}
+        </div>
+      ) : null}
+      {reportNotice ? (
+        <div role="status" className="rounded-lg border border-emerald-400/40 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-100">
+          {reportNotice}
+        </div>
+      ) : null}
 
       {!hasAnySharedSection ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface p-6">
@@ -481,6 +636,43 @@ export default function UserProfilePage() {
                       {review.body}
                     </p>
                   )}
+                  {!profile.isSelf ? (
+                    <details className="mt-3">
+                      <summary className="cursor-pointer text-xs text-muted hover:text-foreground">
+                        Segnala recensione
+                      </summary>
+                      <div className="mt-2 space-y-2">
+                        <label
+                          htmlFor={`report-reason-${review.id}`}
+                          className="block text-xs font-medium text-muted"
+                        >
+                          Motivo della segnalazione
+                        </label>
+                        <textarea
+                          id={`report-reason-${review.id}`}
+                          rows={2}
+                          maxLength={1000}
+                          value={reportDrafts[review.id] ?? ""}
+                          onChange={(event) =>
+                            setReportDrafts((previous) => ({
+                              ...previous,
+                              [review.id]: event.target.value,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong"
+                          placeholder="Spiega brevemente il problema…"
+                        />
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => void submitReport(review.id)}
+                          disabled={reportBusyId !== null}
+                        >
+                          {reportBusyId === review.id ? "Invio…" : "Invia segnalazione"}
+                        </Button>
+                      </div>
+                    </details>
+                  ) : null}
                 </li>
               ))}
             </ul>

@@ -14,7 +14,14 @@ type RatingCriterion = components["schemas"]["RatingCriterionOut"];
 type TagOut = components["schemas"]["TagOut"];
 type CollectionKind = "MANUAL" | "DYNAMIC";
 type CollectionVisibility = "PRIVATE" | "FRIENDS" | "PUBLIC";
-type SourceValue = "personal" | "external" | "criterion" | "difference" | "hidden-gems";
+type SourceValue =
+  | "personal"
+  | "external"
+  | "criterion"
+  | "difference"
+  | "hidden-gems"
+  | "friends"
+  | "community";
 type DifferenceSign = "all" | "above" | "below" | "equal";
 
 const inputClass =
@@ -323,6 +330,8 @@ export default function CollectionsPage() {
                     <option value="criterion">Criterio secondario</option>
                     <option value="difference">Sopra/sotto community (differenza)</option>
                     <option value="hidden-gems">Hidden gems (voto alto, bassa popolarità)</option>
+                    <option value="friends">Amici (media dei voti visibili)</option>
+                    <option value="community">Community interna (voti con consenso)</option>
                     <option value="external">Esterna (snapshot nel catalogo)</option>
                   </select>
                 </div>

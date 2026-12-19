@@ -13,7 +13,14 @@ type GenreOut = components["schemas"]["GenreOut"];
 type RatingCriterion = components["schemas"]["RatingCriterionOut"];
 type TagOut = components["schemas"]["TagOut"];
 
-type SourceValue = "personal" | "external" | "criterion" | "difference" | "hidden-gems";
+type SourceValue =
+  | "personal"
+  | "external"
+  | "criterion"
+  | "difference"
+  | "hidden-gems"
+  | "friends"
+  | "community";
 type TagMode = "all" | "any";
 type SpoilerTagFilter = "include" | "exclude" | "only";
 type DifferenceSign = "all" | "above" | "below" | "equal";
@@ -395,6 +402,8 @@ export default function RankingsPage() {
   const isCriterion = applied.source === "criterion";
   const isDifference = applied.source === "difference";
   const isHiddenGems = applied.source === "hidden-gems";
+  const isFriends = applied.source === "friends";
+  const isCommunity = applied.source === "community";
   const isExternalLike = isExternal || isHiddenGems || isDifference;
   const criterionLabel = data?.criterionLabel ?? criteria.find((item) => item.key === applied.criterion)?.label ?? "Criterio";
 
@@ -405,7 +414,7 @@ export default function RankingsPage() {
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-accent-strong">Classifiche</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Ranking</h1>
           <p className="mt-1.5 text-sm text-muted">
-            Classifiche personali, per criterio secondario, sopra/sotto la community esterna, hidden gems o basate sui voti esterni presenti nel catalogo, generali o filtrate per genere.
+            Classifiche personali, per criterio secondario, sopra/sotto la community esterna, hidden gems, amici, community interna o basate sui voti esterni presenti nel catalogo, generali o filtrate per genere.
           </p>
         </div>
       </header>
@@ -427,6 +436,8 @@ export default function RankingsPage() {
                 <option value="criterion">Criterio secondario (v0.2)</option>
                 <option value="difference">Sopra/sotto community (differenza)</option>
                 <option value="hidden-gems">Hidden gems (voto alto, bassa popolarità)</option>
+                <option value="friends">Amici (media dei voti visibili)</option>
+                <option value="community">Community interna (voti con consenso)</option>
                 <option value="external">Esterna (snapshot nel catalogo locale)</option>
               </select>
             </div>
@@ -769,7 +780,11 @@ export default function RankingsPage() {
                       ? "Sopra/sotto community esterna"
                       : data.source === "hidden-gems"
                         ? "Hidden gems"
-                        : "Ranking esterno"}
+                        : data.source === "friends"
+                          ? "Ranking amici"
+                          : data.source === "community"
+                            ? "Community interna"
+                            : "Ranking esterno"}
               </h2>
               <p className="text-sm text-muted">
                 {data.total} {data.total === 1 ? "risultato" : "risultati"} · scala {data.scoreScale.min}–{data.scoreScale.max}
@@ -781,11 +796,15 @@ export default function RankingsPage() {
                 ? " — titoli della tua libreria con voto personale e uno snapshot esterno disponibile; differenza = voto personale − voto esterno (i titoli senza una delle due valutazioni sono esclusi)."
                 : isHiddenGems
                   ? " — titoli con snapshot esterno nel catalogo locale che rispettano le soglie esplicite di voto, popolarità massima e voti minimi; non rappresenta l'intero catalogo del provider."
-                  : isExternal
-                    ? " — calcolato sugli snapshot di voti esterni già presenti nel catalogo locale, non sull'intero catalogo del provider."
-                    : isCriterion
-                      ? " — calcolato sui titoli della tua libreria con questo criterio secondario compilato, dopo i filtri selezionati."
-                      : " — calcolato sui titoli della tua libreria con un voto personale, dopo i filtri selezionati."}
+                  : isFriends
+                    ? " — media semplice dei voti che i tuoi amici accettati, attivi e non bloccati hanno scelto di condividere; richieste pendenti e voti privati sono esclusi."
+                    : isCommunity
+                      ? " — media semplice dei soli voti con consenso aggregato esplicito; mostra solo titoli con almeno 5 contribuenti distinti e nessun voto individuale."
+                      : isExternal
+                        ? " — calcolato sugli snapshot di voti esterni già presenti nel catalogo locale, non sull'intero catalogo del provider."
+                        : isCriterion
+                          ? " — calcolato sui titoli della tua libreria con questo criterio secondario compilato, dopo i filtri selezionati."
+                          : " — calcolato sui titoli della tua libreria con un voto personale, dopo i filtri selezionati."}
             </p>
           </div>
 
@@ -801,7 +820,11 @@ export default function RankingsPage() {
                       ? "Servono titoli con voto personale e uno snapshot esterno disponibile; prova ad allargare il filtro differenza o i generi."
                       : data.source === "hidden-gems"
                         ? "Nessuno snapshot esterno rispetta queste soglie: prova ad abbassare il voto minimo o ad aumentare popolarità massima/voti minimi."
-                        : "Potrebbero non esserci ancora voti esterni nel catalogo per questi filtri, oppure il provider non è configurato."}
+                        : data.source === "friends"
+                          ? "Nessun amico accettato ha voti visibili per questi filtri: verifica le amicizie e le rispettive impostazioni privacy dei voti."
+                          : data.source === "community"
+                            ? "La community interna non è attiva oppure nessun titolo raggiunge la soglia di 5 contribuenti con consenso per questi filtri."
+                            : "Potrebbero non esserci ancora voti esterni nel catalogo per questi filtri, oppure il provider non è configurato."}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button variant="secondary" size="sm" onClick={handleReset}>
@@ -820,11 +843,15 @@ export default function RankingsPage() {
               {items.map((item) => {
                 const score = isDifference
                   ? item.difference
-                  : isExternalLike
-                    ? item.externalScore
-                    : isCriterion
-                      ? item.criterionScore
-                      : item.personalScore;
+                  : isFriends
+                    ? item.friendsScore
+                    : isCommunity
+                      ? item.communityScore
+                      : isExternalLike
+                        ? item.externalScore
+                        : isCriterion
+                          ? item.criterionScore
+                          : item.personalScore;
                 return (
                   <li
                     key={`${item.animeId}-${item.rank}`}
@@ -860,6 +887,12 @@ export default function RankingsPage() {
                             isHiddenGems && item.externalPopularity != null
                               ? `Popolarità ${formatScore(item.externalPopularity)}`
                               : null,
+                            isFriends && item.friendsVoteCount != null
+                              ? `${item.friendsVoteCount} ${item.friendsVoteCount === 1 ? "amico" : "amici"}`
+                              : null,
+                            isCommunity && item.communityVoteCount != null
+                              ? `${item.communityVoteCount} contribuenti`
+                              : null,
                             isDifference && item.personalScore != null
                               ? `Tuo voto: ${formatScore(item.personalScore)}`
                               : null,
@@ -884,11 +917,15 @@ export default function RankingsPage() {
                         <p className="text-xs text-muted">
                           {isDifference
                             ? "Differenza"
-                            : isExternalLike
-                              ? "Voto esterno"
-                              : isCriterion
-                                ? "Voto criterio"
-                                : "Voto personale"}
+                            : isFriends
+                              ? "Media amici"
+                              : isCommunity
+                                ? "Media community"
+                                : isExternalLike
+                                  ? "Voto esterno"
+                                  : isCriterion
+                                    ? "Voto criterio"
+                                    : "Voto personale"}
                         </p>
                       </div>
                     </div>

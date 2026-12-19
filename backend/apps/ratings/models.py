@@ -63,6 +63,8 @@ class Review(models.Model):
     visibility = models.CharField(
         max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE
     )
+    # Moderazione v0.5: nasconde la recensione dalle viste condivise senza distruggerla.
+    hidden_by_moderation = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

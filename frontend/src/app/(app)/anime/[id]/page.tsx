@@ -16,6 +16,8 @@ type TagOut = components["schemas"]["TagOut"];
 type ReviewOut = components["schemas"]["ReviewOut"];
 type ReviewVisibility = "PRIVATE" | "FRIENDS" | "PUBLIC";
 type WatchCyclesOut = components["schemas"]["WatchCyclesOut"];
+type FriendRatingsOut = components["schemas"]["FriendRatingsOut"];
+type CommunityRatingOut = components["schemas"]["CommunityRatingOut"];
 type AnimeStatus = components["schemas"]["Status"];
 type Priority = components["schemas"]["Priority"];
 
@@ -96,6 +98,8 @@ export default function AnimeDetailPage() {
   const [reviewVisibility, setReviewVisibility] = useState<ReviewVisibility>("PRIVATE");
   const [watchCycles, setWatchCycles] = useState<WatchCyclesOut | null>(null);
   const [confirmRewatch, setConfirmRewatch] = useState(false);
+  const [friendRatings, setFriendRatings] = useState<FriendRatingsOut | null>(null);
+  const [communityRating, setCommunityRating] = useState<CommunityRatingOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -177,6 +181,12 @@ export default function AnimeDetailPage() {
       api.GET("/api/v1/library/{anime_id}/tags", { params: { path: { anime_id: animeId } } }),
       api.GET("/api/v1/library/{anime_id}/review", { params: { path: { anime_id: animeId } } }),
       api.GET("/api/v1/library/{anime_id}/cycles", { params: { path: { anime_id: animeId } } }),
+      api.GET("/api/v1/anime/{anime_id}/friends-ratings", {
+        params: { path: { anime_id: animeId } },
+      }),
+      api.GET("/api/v1/anime/{anime_id}/community-rating", {
+        params: { path: { anime_id: animeId } },
+      }),
     ])
       .then(
         ([
@@ -187,8 +197,20 @@ export default function AnimeDetailPage() {
           entryTagsResult,
           reviewResult,
           cyclesResult,
+          friendRatingsResult,
+          communityRatingResult,
         ]) => {
         if (!active) return;
+        setFriendRatings(
+          friendRatingsResult.response.status === 200 && friendRatingsResult.data
+            ? friendRatingsResult.data
+            : null,
+        );
+        setCommunityRating(
+          communityRatingResult.response.status === 200 && communityRatingResult.data
+            ? communityRatingResult.data
+            : null,
+        );
         applyReview(reviewResult.response.status === 200 && reviewResult.data ? reviewResult.data : null);
         setWatchCycles(
           cyclesResult.response.status === 200 && cyclesResult.data ? cyclesResult.data : null,
@@ -762,6 +784,53 @@ export default function AnimeDetailPage() {
             ) : (
               <p className="mt-3 text-sm text-muted">Non disponibile dalla fonte.</p>
             )}
+
+            <div className="mt-4 border-t border-border pt-4">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">
+                Voti degli amici
+              </h3>
+              {friendRatings && friendRatings.items.length > 0 ? (
+                <ul className="mt-2 space-y-1.5 text-sm">
+                  {friendRatings.items.map((item) => (
+                    <li key={item.username} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{item.displayName}</span>
+                      <span className="font-semibold tabular-nums text-accent-strong">
+                        {formatScore(item.score)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm text-muted">
+                  Nessun voto visibile di amici per questo titolo.
+                </p>
+              )}
+
+              <h3 className="mt-4 text-sm font-semibold uppercase tracking-wide text-muted">
+                Community interna
+              </h3>
+              {communityRating ? (
+                communityRating.enabled ? (
+                  communityRating.sufficient ? (
+                    <div className="mt-2 space-y-1">
+                      <p className="text-2xl font-semibold tabular-nums text-accent-strong">
+                        {formatScore(communityRating.averageScore)}
+                        <span className="ml-1 text-sm font-normal text-muted">/ 10</span>
+                      </p>
+                      <p className="text-xs text-muted">
+                        Media di {communityRating.eligibleCount} contribuenti con consenso aggregato.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-sm text-muted">
+                      Dati insufficienti: servono almeno {communityRating.threshold} contribuenti con consenso aggregato.
+                    </p>
+                  )
+                ) : (
+                  <p className="mt-2 text-sm text-muted">Community interna non attiva.</p>
+                )
+              ) : null}
+            </div>
           </aside>
         </div>
       </header>

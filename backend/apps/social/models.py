@@ -165,3 +165,50 @@ class UserBlock(models.Model):
 
     def __str__(self) -> str:
         return f"Block({self.blocker_id}->{self.blocked_id})"
+
+
+class ContentReport(models.Model):
+    """Segnalazione di contenuto pubblico (v0.5) gestita da Admin/Super Admin."""
+
+    class TargetType(models.TextChoices):
+        REVIEW = "REVIEW", "Recensione"
+
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Aperta"
+        DISMISSED = "DISMISSED", "Respinta"
+        ACTION_TAKEN = "ACTION_TAKEN", "Azione intrapresa"
+
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="content_reports_made"
+    )
+    target_type = models.CharField(max_length=20, choices=TargetType.choices)
+    target_id = models.PositiveBigIntegerField()
+    reason = models.TextField(max_length=1000)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    moderator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="content_reports_moderated",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "content_reports"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["status", "created_at"], name="content_report_status_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["reporter", "target_type", "target_id"],
+                condition=Q(status="OPEN"),
+                name="uniq_open_report_reporter_target",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Report({self.pk}:{self.target_type}:{self.target_id}:{self.status})"

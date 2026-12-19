@@ -72,6 +72,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/anime/{anime_id}/community-rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anime Community Rating View */
+        get: operations["api_community_anime_community_rating_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/anime/{anime_id}/friends-ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anime Friend Ratings View */
+        get: operations["api_community_anime_friend_ratings_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -754,6 +788,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Report View */
+        post: operations["api_community_create_report_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stats/me": {
         parameters: {
             query?: never;
@@ -833,6 +884,23 @@ export interface paths {
         };
         /** User Profile View */
         get: operations["api_social_user_profile_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare Users View */
+        get: operations["api_community_compare_users_view"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1093,6 +1161,56 @@ export interface components {
             personalScore: number;
             /** Title */
             title: string;
+        };
+        /** CommunityRatingOut */
+        CommunityRatingOut: {
+            /** Animeid */
+            animeId: number;
+            /** Averagescore */
+            averageScore?: number | null;
+            /** Eligiblecount */
+            eligibleCount?: number | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Sufficient */
+            sufficient: boolean;
+            /** Threshold */
+            threshold: number;
+        };
+        /** CompareItemOut */
+        CompareItemOut: {
+            /** Animeid */
+            animeId: number;
+            /** Difference */
+            difference: number;
+            /** Myscore */
+            myScore: number;
+            /** Theirscore */
+            theirScore: number;
+            /** Title */
+            title: string;
+            /**
+             * Titleoriginal
+             * @default
+             */
+            titleOriginal: string;
+        };
+        /** CompareOut */
+        CompareOut: {
+            /** Affinity */
+            affinity?: number | null;
+            /** Affinitymincommon */
+            affinityMinCommon: number;
+            /** Averagedifference */
+            averageDifference?: number | null;
+            /** Commoncount */
+            commonCount: number;
+            /** Displayname */
+            displayName: string;
+            /** Items */
+            items: components["schemas"]["CompareItemOut"][];
+            /** Username */
+            username: string;
         };
         /** DashboardCounts */
         DashboardCounts: {
@@ -1360,6 +1478,24 @@ export interface components {
              */
             since: string;
             user: components["schemas"]["UserCardOut"];
+        };
+        /** FriendRatingOut */
+        FriendRatingOut: {
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /** Displayname */
+            displayName: string;
+            /** Score */
+            score: number;
+            /** Username */
+            username: string;
+        };
+        /** FriendRatingsOut */
+        FriendRatingsOut: {
+            /** Animeid */
+            animeId: number;
+            /** Items */
+            items: components["schemas"]["FriendRatingOut"][];
         };
         /** FriendRequestOut */
         FriendRequestOut: {
@@ -1813,6 +1949,10 @@ export interface components {
         RankingItemOut: {
             /** Animeid */
             animeId: number;
+            /** Communityscore */
+            communityScore?: number | null;
+            /** Communityvotecount */
+            communityVoteCount?: number | null;
             /** Criterionkey */
             criterionKey?: string | null;
             /** Criterionscore */
@@ -1829,6 +1969,10 @@ export interface components {
             externalVoteCount?: number | null;
             /** Format */
             format: string;
+            /** Friendsscore */
+            friendsScore?: number | null;
+            /** Friendsvotecount */
+            friendsVoteCount?: number | null;
             /** Personalscore */
             personalScore?: number | null;
             /** Rank */
@@ -1878,6 +2022,40 @@ export interface components {
          * @enum {string}
          */
         ReleaseStatus: "AIRING" | "FINISHED" | "ANNOUNCED" | "OTHER" | "UNKNOWN";
+        /** ReportCreateRequest */
+        ReportCreateRequest: {
+            /** Reason */
+            reason: string;
+            /** Targetid */
+            targetId: number;
+            /** Targettype */
+            targetType: string;
+        };
+        /** ReportOut */
+        ReportOut: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Id */
+            id: number;
+            /** Reason */
+            reason: string;
+            /** Resolvedat */
+            resolvedAt?: string | null;
+            /** Status */
+            status: string;
+            /** Targetid */
+            targetId: number;
+            /** Targettype */
+            targetType: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
         /** ReviewOut */
         ReviewOut: {
             /** Body */
@@ -1978,12 +2156,16 @@ export interface components {
         SharedCollectionItemOut: {
             /** Animeid */
             animeId: number;
+            /** Communityscore */
+            communityScore?: number | null;
             /** Difference */
             difference?: number | null;
             /** Externalprovider */
             externalProvider?: string | null;
             /** Externalscore */
             externalScore?: number | null;
+            /** Friendsscore */
+            friendsScore?: number | null;
             /** Personalscore */
             personalScore?: number | null;
             /** Rank */
@@ -2087,6 +2269,8 @@ export interface components {
             animeId: number;
             /** Body */
             body: string;
+            /** Id */
+            id: number;
             /** Spoiler */
             spoiler: boolean;
             /** Title */
@@ -2429,6 +2613,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnimeDetail"];
+                };
+            };
+        };
+    };
+    api_community_anime_community_rating_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityRatingOut"];
+                };
+            };
+        };
+    };
+    api_community_anime_friend_ratings_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRatingsOut"];
                 };
             };
         };
@@ -3656,6 +3884,30 @@ export interface operations {
             };
         };
     };
+    api_community_create_report_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+        };
+    };
     api_stats_my_stats: {
         parameters: {
             query?: never;
@@ -3807,6 +4059,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+        };
+    };
+    api_community_compare_users_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareOut"];
                 };
             };
         };
