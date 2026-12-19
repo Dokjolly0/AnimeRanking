@@ -107,6 +107,14 @@ class Command(BaseCommand):
                 email=superuser.email,
                 defaults={"primary": True, "verified": True},
             )
+            from apps.ops.services import log_audit
+
+            log_audit(
+                actor=None,
+                action="BOOTSTRAP_ADMIN_CREATED",
+                target_type="user",
+                target_id=superuser.pk,
+            )
 
         self.stdout.write(
             self.style.SUCCESS(

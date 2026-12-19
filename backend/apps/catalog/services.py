@@ -10,6 +10,7 @@ from apps.catalog.models import Anime, AnimeExternalRef, AnimeTitle, ExternalRat
 from apps.catalog.normalization import normalize_title
 from apps.catalog.providers.base import ProviderRating
 from apps.catalog.rating_utils import normalize_external_score
+from apps.ops.services import log_audit
 
 
 class CatalogPermissionError(PermissionError):
@@ -113,6 +114,12 @@ def create_manual_anime(
     AnimeTitle.objects.bulk_create(titles_to_create)
     if genres:
         anime.genres.set(genres)
+    log_audit(
+        actor=actor,
+        action="MANUAL_ANIME_CREATED",
+        target_type="anime",
+        target_id=anime.pk,
+    )
     return anime
 
 

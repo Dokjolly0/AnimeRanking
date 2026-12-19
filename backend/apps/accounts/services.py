@@ -9,6 +9,7 @@ from django.contrib.sessions.models import Session
 from django.db import transaction
 
 from apps.accounts.models import User
+from apps.ops.services import log_audit
 
 
 class LastSuperAdminError(Exception):
@@ -92,6 +93,12 @@ def suspend_user(user_id: int, *, actor: User) -> User:
         target.is_active = False
         target.save(update_fields=["status", "is_active", "updated_at"])
         revoke_all_sessions(target)
+        log_audit(
+            actor=actor,
+            action="USER_SUSPENDED",
+            target_type="user",
+            target_id=target.pk,
+        )
         return target
 
 
@@ -103,6 +110,12 @@ def reactivate_user(user_id: int, *, actor: User) -> User:
         target.status = User.Status.ACTIVE
         target.is_active = True
         target.save(update_fields=["status", "is_active", "updated_at"])
+        log_audit(
+            actor=actor,
+            action="USER_REACTIVATED",
+            target_type="user",
+            target_id=target.pk,
+        )
         return target
 
 
@@ -163,6 +176,12 @@ def set_user_access(
         if groups is not None:
             target.groups.set(groups)
         revoke_all_sessions(target)
+        log_audit(
+            actor=actor,
+            action="USER_ACCESS_UPDATED",
+            target_type="user",
+            target_id=target.pk,
+        )
         return target
 
 
@@ -180,4 +199,11 @@ def delete_user(user_id: int, *, actor: User) -> None:
             if len(still_active) <= 1:
                 raise LastSuperAdminError("Non puoi eliminare l'ultimo Super Admin attivo.")
         revoke_all_sessions(target)
+        target_id = target.pk
         target.delete()
+        log_audit(
+            actor=actor,
+            action="USER_DELETED",
+            target_type="user",
+            target_id=target_id,
+        )
