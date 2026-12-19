@@ -68,6 +68,10 @@ Variabili lette da `base.py`: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOW
 
 Stack: Django + `django-allauth` headless (client browser), sessioni DB, CSRF, MFA TOTP. Dettagli, endpoint e flussi in [`docs/development/auth.md`](auth.md). Django Admin è protetto dallo stesso flusso MFA: il login nativo `/admin/login/` è disabilitato/rediretto e `has_permission` richiede `is_staff` + MFA attiva.
 
+## Contratto OpenAPI
+
+Lo schema è generato da Django Ninja in `backend/openapi.json` con `python manage.py export_openapi` ed è verificato da `tests/test_openapi.py` (drift check). Il frontend genera i tipi da questo file; dettagli in [`contract.md`](contract.md).
+
 ## Rate limiting
 
 Login protetto da `django-axes` (5 fallimenti/15 minuti per username+IP, lockout 429 JSON con `Retry-After`) e API protette da throttle Django Ninja persistito su PostgreSQL (`rate_limit_counters`): 120 mutazioni/minuto per utente, export 10/ora. Dettagli, soglie e comandi di cleanup in [`rate-limiting.md`](rate-limiting.md).

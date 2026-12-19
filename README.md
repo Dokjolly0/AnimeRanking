@@ -39,6 +39,7 @@ anime-rank/
 - [`docs/development/export.md`](docs/development/export.md) — export JSON versionato dei dati personali, schema e isolamento
 - [`docs/development/dashboard-stats.md`](docs/development/dashboard-stats.md) — dashboard, conteggi, watchlist, genere preferito e statistiche di base
 - [`docs/development/rate-limiting.md`](docs/development/rate-limiting.md) — lockout login con django-axes, throttle DB-backed, 429 e cleanup
+- [`docs/development/contract.md`](docs/development/contract.md) — contratto OpenAPI versionato, export schema e client TypeScript generato
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend
 - [`docs/development/deployment.md`](docs/development/deployment.md) — Docker Compose, Caddy, variabili d'ambiente e avvio
 - [`plan.md`](plan.md) — specifica completa

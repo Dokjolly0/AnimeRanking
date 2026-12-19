@@ -41,6 +41,10 @@ frontend/
 - La landing attuale è un segnaposto pubblico: le pagine applicative (login, dashboard, esplora, library, ranking, impostazioni) arriveranno con i rispettivi task e chiameranno solo l'API Django.
 - Il client API sarà generato da OpenAPI; non scrivere tipi di risposta a mano quando il contratto sarà disponibile.
 
+## Client API e contratto OpenAPI
+
+I tipi sono generati da `backend/openapi.json` in `src/lib/api/schema.d.ts` e usati con `openapi-fetch` (`src/lib/api/client.ts`). Comandi: `pnpm generate:api`, `pnpm check:api` (drift check). Dettagli in [`contract.md`](contract.md). In sviluppo `next.config.ts` inoltra `/api/:path*` a Django (`INTERNAL_API_URL`, default `http://localhost:8000`); in produzione Caddy instrada `/api/*` direttamente a Django.
+
 ## Test eseguiti in questo task
 
 Non essendoci ancora comportamento interattivo né collegamento all'API, la verifica del task è composta da:

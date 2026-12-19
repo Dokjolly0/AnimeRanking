@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "apps.library",
     "apps.rankings",
     "apps.stats",
+    "apps.ops",
 ]
 
 SITE_ID = 1
