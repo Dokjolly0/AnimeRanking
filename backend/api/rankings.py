@@ -16,10 +16,12 @@ from apps.library.models import UserAnime
 from apps.rankings.services import (
     RankingValidationError,
     filters_fingerprint,
+    get_criterion_ranking,
     get_external_ranking,
     get_personal_ranking,
     normalize_genre_slugs,
 )
+from apps.ratings.models import RatingCriterion
 
 router = Router(tags=["rankings"], by_alias=True)
 session_auth = SessionAuth()
@@ -42,6 +44,8 @@ class RankingItemOut(APISchema):
     external_score: float | None = None
     external_provider: str | None = None
     external_vote_count: int | None = None
+    criterion_key: str | None = None
+    criterion_score: float | None = None
 
 
 class RankingResponse(APISchema):
@@ -52,6 +56,8 @@ class RankingResponse(APISchema):
     items: list[RankingItemOut]
     total: int
     next_cursor: str | None = None
+    criterion_key: str | None = None
+    criterion_label: str | None = None
 
 
 def _raise_ranking_error(exc: RankingValidationError) -> NoReturn:
@@ -74,18 +80,40 @@ def rankings_view(
     year_to: int | None = Query(default=None, alias="yearTo", ge=1900, le=2100),  # noqa: B008
     anime_format: Anime.Format | None = Query(default=None, alias="format"),  # noqa: B008
     provider: str | None = Query(default=None, max_length=50),  # noqa: B008
+    criterion: str | None = Query(default=None, max_length=50),  # noqa: B008
     limit: int = Query(default=20, ge=1, le=50),  # noqa: B008
     cursor: str | None = Query(default=None),  # noqa: B008
 ):
     source = source.strip().lower()
-    if source not in ("personal", "external"):
+    if source not in ("personal", "external", "criterion"):
         _raise_ranking_error(
-            RankingValidationError("Sorgente non supportata nella v0.1: usare personal o external.")
+            RankingValidationError(
+                "Sorgente non supportata: usare personal, external oppure criterion."
+            )
         )
     genre_mode = genre_mode.strip().lower()
     provider = provider.strip() if provider else None
     status_value = status.value if status is not None else None
     format_value = anime_format.value if anime_format is not None else None
+    criterion_obj: RatingCriterion | None = None
+    criterion_key: str | None = None
+    if source == "criterion":
+        criterion_key = (criterion or "").strip()
+        if not criterion_key:
+            _raise_ranking_error(
+                RankingValidationError(
+                    "Con source=criterion specificare il parametro criterion (es. plot)."
+                )
+            )
+        criterion_obj = RatingCriterion.objects.filter(key=criterion_key, active=True).first()
+        if criterion_obj is None:
+            _raise_ranking_error(
+                RankingValidationError(f"Criterio sconosciuto o non attivo: {criterion_key}")
+            )
+    elif criterion:
+        _raise_ranking_error(
+            RankingValidationError("Il parametro criterion è valido solo con source=criterion.")
+        )
     try:
         genre_slugs = normalize_genre_slugs(genres)
     except RankingValidationError as exc:
@@ -101,6 +129,7 @@ def rankings_view(
         year_to=year_to,
         anime_format=format_value,
         provider=provider,
+        criterion=criterion_key,
     )
 
     after: dict | None = None
@@ -117,7 +146,7 @@ def rankings_view(
             or payload.get("offset", -1) < 0
         ):
             raise _invalid_cursor()
-        if source == "personal":
+        if source in ("personal", "criterion"):
             if not (
                 isinstance(payload.get("score_tenths"), int)
                 and isinstance(payload.get("title_key"), str)
@@ -154,6 +183,21 @@ def rankings_view(
         if source == "personal":
             result = get_personal_ranking(
                 request.user,
+                genres=genre_slugs,
+                genre_mode=genre_mode,
+                status=status_value,
+                favorite=favorite,
+                year_from=year_from,
+                year_to=year_to,
+                anime_format=format_value,
+                limit=limit,
+                after=after,
+            )
+        elif source == "criterion":
+            assert criterion_obj is not None
+            result = get_criterion_ranking(
+                request.user,
+                criterion_obj,
                 genres=genre_slugs,
                 genre_mode=genre_mode,
                 status=status_value,
@@ -201,4 +245,6 @@ def rankings_view(
         items=[RankingItemOut.model_validate(item) for item in result.items],
         total=result.total,
         next_cursor=next_cursor,
+        criterion_key=criterion_obj.key if criterion_obj is not None else None,
+        criterion_label=criterion_obj.label if criterion_obj is not None else None,
     )

@@ -10,8 +10,9 @@ import { api, type components } from "@/lib/api/client";
 type RankingResponse = components["schemas"]["RankingResponse"];
 type RankingItem = components["schemas"]["RankingItemOut"];
 type GenreOut = components["schemas"]["GenreOut"];
+type RatingCriterion = components["schemas"]["RatingCriterionOut"];
 
-type SourceValue = "personal" | "external";
+type SourceValue = "personal" | "external" | "criterion";
 type GenreMode = "all" | "any";
 type StatusValue = "" | components["schemas"]["Status"];
 type FormatValue = "" | components["schemas"]["Format"];
@@ -59,6 +60,7 @@ interface RankingFilters {
   yearFrom: string;
   yearTo: string;
   provider: string;
+  criterion: string;
 }
 
 function defaultFilters(): RankingFilters {
@@ -71,6 +73,7 @@ function defaultFilters(): RankingFilters {
     yearFrom: "",
     yearTo: "",
     provider: "",
+    criterion: "",
   };
 }
 
@@ -102,11 +105,18 @@ function buildQuery(filters: RankingFilters) {
       filters.source === "external" && filters.provider.trim()
         ? filters.provider.trim()
         : undefined,
+    criterion:
+      filters.source === "criterion" && filters.criterion.trim()
+        ? filters.criterion.trim()
+        : undefined,
     limit: 20,
   };
 }
 
 function validateFilters(filters: RankingFilters): string | null {
+  if (filters.source === "criterion" && !filters.criterion.trim()) {
+    return "Seleziona un criterio secondario per il ranking.";
+  }
   for (const [raw, label] of [
     [filters.yearFrom, "yearFrom"],
     [filters.yearTo, "yearTo"],
@@ -133,6 +143,7 @@ export default function RankingsPage() {
   const [draft, setDraft] = useState<RankingFilters>(() => defaultFilters());
   const [applied, setApplied] = useState<RankingFilters>(() => defaultFilters());
   const [genres, setGenres] = useState<GenreOut[]>([]);
+  const [criteria, setCriteria] = useState<RatingCriterion[]>([]);
   const [data, setData] = useState<RankingResponse | null>(null);
   const [items, setItems] = useState<RankingItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -143,10 +154,14 @@ export default function RankingsPage() {
 
   useEffect(() => {
     let active = true;
-    api
-      .GET("/api/v1/anime/genres")
-      .then(({ data: genreData }) => {
-        if (active && genreData) setGenres(genreData);
+    Promise.all([
+      api.GET("/api/v1/anime/genres"),
+      api.GET("/api/v1/rating-criteria"),
+    ])
+      .then(([genreResult, criteriaResult]) => {
+        if (!active) return;
+        if (genreResult.data) setGenres(genreResult.data);
+        if (criteriaResult.data) setCriteria(criteriaResult.data);
       })
       .catch(() => undefined);
     return () => {
@@ -169,6 +184,7 @@ export default function RankingsPage() {
             yearFrom: query.yearFrom,
             yearTo: query.yearTo,
             provider: query.provider,
+            criterion: query.criterion,
             limit: query.limit,
           },
         },
@@ -263,6 +279,7 @@ export default function RankingsPage() {
             yearFrom: query.yearFrom,
             yearTo: query.yearTo,
             provider: query.provider,
+            criterion: query.criterion,
             limit: query.limit,
             cursor: data.nextCursor,
           },
@@ -284,6 +301,8 @@ export default function RankingsPage() {
   }
 
   const isExternal = applied.source === "external";
+  const isCriterion = applied.source === "criterion";
+  const criterionLabel = data?.criterionLabel ?? criteria.find((item) => item.key === applied.criterion)?.label ?? "Criterio";
 
   return (
     <div className="space-y-6">
@@ -292,7 +311,7 @@ export default function RankingsPage() {
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-accent-strong">Classifiche</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Ranking</h1>
           <p className="mt-1.5 text-sm text-muted">
-            Classifiche personali o basate sui voti esterni presenti nel catalogo, generali o filtrate per genere.
+            Classifiche personali, per criterio secondario o basate sui voti esterni presenti nel catalogo, generali o filtrate per genere.
           </p>
         </div>
       </header>
@@ -311,9 +330,30 @@ export default function RankingsPage() {
                 className={inputClass}
               >
                 <option value="personal">Personale (i miei voti)</option>
+                <option value="criterion">Criterio secondario (v0.2)</option>
                 <option value="external">Esterna (snapshot nel catalogo locale)</option>
               </select>
             </div>
+            {draft.source === "criterion" ? (
+              <div>
+                <label htmlFor="rank-criterion" className={labelClass}>
+                  Criterio secondario
+                </label>
+                <select
+                  id="rank-criterion"
+                  value={draft.criterion}
+                  onChange={(event) => updateDraft("criterion", event.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Seleziona un criterio…</option>
+                  {criteria.map((criterion) => (
+                    <option key={criterion.key} value={criterion.key}>
+                      {criterion.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
             <div>
               <label htmlFor="rank-genre-mode" className={labelClass}>
                 Combinazione generi
@@ -490,7 +530,11 @@ export default function RankingsPage() {
           <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="titolo-risultati-ranking" className="text-lg font-semibold">
-                {data.source === "personal" ? "Ranking personale" : "Ranking esterno"}
+                {data.source === "personal"
+                  ? "Ranking personale"
+                  : data.source === "criterion"
+                    ? `Ranking per criterio: ${criterionLabel}`
+                    : "Ranking esterno"}
               </h2>
               <p className="text-sm text-muted">
                 {data.total} {data.total === 1 ? "risultato" : "risultati"} · scala {data.scoreScale.min}–{data.scoreScale.max}
@@ -500,7 +544,9 @@ export default function RankingsPage() {
               Ambito: <code className="rounded bg-background/60 px-1.5 py-0.5">{data.scope}</code>
               {isExternal
                 ? " — calcolato sugli snapshot di voti esterni già presenti nel catalogo locale, non sull'intero catalogo del provider."
-                : " — calcolato sui titoli della tua libreria con un voto personale, dopo i filtri selezionati."}
+                : isCriterion
+                  ? " — calcolato sui titoli della tua libreria con questo criterio secondario compilato, dopo i filtri selezionati."
+                  : " — calcolato sui titoli della tua libreria con un voto personale, dopo i filtri selezionati."}
             </p>
           </div>
 
@@ -510,7 +556,9 @@ export default function RankingsPage() {
               <p className="mt-1 text-sm text-muted">
                 {data.source === "personal"
                   ? "Prova ad allargare i filtri o a valutare nuovi titoli dalla tua libreria."
-                  : "Potrebbero non esserci ancora voti esterni nel catalogo per questi filtri, oppure il provider non è configurato."}
+                  : data.source === "criterion"
+                    ? "Prova ad allargare i filtri o a compilare questo criterio secondario dalla scheda di un anime."
+                    : "Potrebbero non esserci ancora voti esterni nel catalogo per questi filtri, oppure il provider non è configurato."}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button variant="secondary" size="sm" onClick={handleReset}>
@@ -527,7 +575,11 @@ export default function RankingsPage() {
           ) : (
             <ol className="space-y-2.5">
               {items.map((item) => {
-                const score = isExternal ? item.externalScore : item.personalScore;
+                const score = isExternal
+                  ? item.externalScore
+                  : isCriterion
+                    ? item.criterionScore
+                    : item.personalScore;
                 return (
                   <li
                     key={`${item.animeId}-${item.rank}`}
@@ -561,6 +613,9 @@ export default function RankingsPage() {
                             isExternal && item.personalScore != null
                               ? `Il tuo voto: ${formatScore(item.personalScore)}`
                               : null,
+                            isCriterion && item.personalScore != null
+                              ? `Voto personale: ${formatScore(item.personalScore)}`
+                              : null,
                           ]
                             .filter(Boolean)
                             .join(" · ")}
@@ -570,7 +625,9 @@ export default function RankingsPage() {
                         <p className="text-2xl font-semibold tabular-nums text-accent-strong">
                           {formatScore(score)}
                         </p>
-                        <p className="text-xs text-muted">{isExternal ? "Voto esterno" : "Voto personale"}</p>
+                        <p className="text-xs text-muted">
+                          {isExternal ? "Voto esterno" : isCriterion ? "Voto criterio" : "Voto personale"}
+                        </p>
                       </div>
                     </div>
                   </li>

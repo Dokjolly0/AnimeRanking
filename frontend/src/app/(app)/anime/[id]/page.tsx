@@ -11,6 +11,7 @@ import { api, type components } from "@/lib/api/client";
 type AnimeDetail = components["schemas"]["AnimeDetail"];
 type TrackingOut = components["schemas"]["TrackingOut"];
 type LibraryUpdateRequest = components["schemas"]["LibraryUpdateRequest"];
+type SecondaryRatingsOut = components["schemas"]["SecondaryRatingsOut"];
 type AnimeStatus = components["schemas"]["Status"];
 type Priority = components["schemas"]["Priority"];
 
@@ -78,6 +79,8 @@ export default function AnimeDetailPage() {
 
   const [anime, setAnime] = useState<AnimeDetail | null>(null);
   const [entry, setEntry] = useState<TrackingOut | null>(null);
+  const [secondaryRatings, setSecondaryRatings] = useState<SecondaryRatingsOut | null>(null);
+  const [secondaryDrafts, setSecondaryDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -108,14 +111,36 @@ export default function AnimeDetailPage() {
     setConfirmDelete(false);
   }
 
+  function applySecondary(next: SecondaryRatingsOut | null) {
+    setSecondaryRatings(next);
+    const drafts: Record<string, string> = {};
+    for (const item of next?.items ?? []) {
+      drafts[item.criterionKey] =
+        item.score === null || item.score === undefined ? "" : String(item.score);
+    }
+    setSecondaryDrafts(drafts);
+  }
+
+  async function refreshSecondaryRatings() {
+    const result = await api.GET("/api/v1/library/{anime_id}/secondary-ratings", {
+      params: { path: { anime_id: animeId } },
+    });
+    if (result.response.status === 200 && result.data) {
+      applySecondary(result.data);
+    }
+  }
+
   useEffect(() => {
     if (!validId) return;
     let active = true;
     Promise.all([
       api.GET("/api/v1/anime/{anime_id}", { params: { path: { anime_id: animeId } } }),
       api.GET("/api/v1/library/{anime_id}", { params: { path: { anime_id: animeId } } }),
+      api.GET("/api/v1/library/{anime_id}/secondary-ratings", {
+        params: { path: { anime_id: animeId } },
+      }),
     ])
-      .then(([animeResult, libraryResult]) => {
+      .then(([animeResult, libraryResult, secondaryResult]) => {
         if (!active) return;
         if (
           animeResult.response.status === 401 ||
@@ -141,6 +166,11 @@ export default function AnimeDetailPage() {
             : null;
         setEntry(libraryEntry);
         applyDrafts(libraryEntry);
+        applySecondary(
+          secondaryResult.response.status === 200 && secondaryResult.data
+            ? secondaryResult.data
+            : null,
+        );
         setNotFound(false);
         setLoadError(null);
         setLoading(false);
@@ -185,6 +215,7 @@ export default function AnimeDetailPage() {
       });
       if ((response.status === 200 || response.status === 201) && data) {
         applyEntry(data);
+        await refreshSecondaryRatings();
         setNotice("Aggiunto alla watchlist come «Da guardare».");
         return;
       }
@@ -293,11 +324,48 @@ export default function AnimeDetailPage() {
       });
       if (response.status === 204 || response.status === 404) {
         applyEntry(null);
+        applySecondary(null);
         setConfirmDelete(false);
         setNotice("Rimosso dalla libreria.");
         return;
       }
       setActionError("Impossibile rimuovere il titolo dalla libreria.");
+    } catch {
+      setActionError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveSecondary() {
+    if (!secondaryRatings) return;
+    setSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const scores: Record<string, string | null> = {};
+      for (const item of secondaryRatings.items) {
+        if (!item.applicable) continue;
+        const raw = (secondaryDrafts[item.criterionKey] ?? "").trim();
+        scores[item.criterionKey] = raw ? raw.replace(",", ".") : null;
+      }
+      const { data, response, error } = await api.PUT(
+        "/api/v1/library/{anime_id}/secondary-ratings",
+        {
+          params: { path: { anime_id: animeId } },
+          body: { scores },
+          headers: { "X-CSRFToken": csrfToken },
+        },
+      );
+      if (response.status === 200 && data) {
+        applySecondary(data);
+        setNotice("Valutazioni secondarie salvate.");
+        return;
+      }
+      setActionError(
+        mapFailure(response.status, error, "Impossibile salvare le valutazioni secondarie."),
+      );
     } catch {
       setActionError("Impossibile contattare il server. Riprova.");
     } finally {
@@ -720,6 +788,64 @@ export default function AnimeDetailPage() {
             </div>
           </div>
         )}
+
+        {entry && secondaryRatings ? (
+          <div className="mt-6 rounded-xl border border-border bg-background/40 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold">Valutazioni secondarie</h3>
+                <p className="mt-1 text-sm text-muted">
+                  Facoltative, stessa scala 1–10 del voto personale. La media dei soli criteri compilati non sostituisce il voto principale.
+                </p>
+              </div>
+              <p className="text-sm text-muted" aria-live="polite">
+                {secondaryRatings.averageScore !== null
+                  ? `Media criteri: ${formatScore(secondaryRatings.averageScore)} (${secondaryRatings.compiledCount})`
+                  : "Nessun criterio compilato"}
+              </p>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {secondaryRatings.items.map((item) => {
+                const inputId = `secondary-${item.criterionKey}`;
+                return (
+                  <div key={item.criterionKey}>
+                    <label htmlFor={inputId} className={labelClass}>
+                      {item.label}
+                    </label>
+                    {item.applicable ? (
+                      <input
+                        id={inputId}
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="es. 8,5"
+                        value={secondaryDrafts[item.criterionKey] ?? ""}
+                        onChange={(event) =>
+                          setSecondaryDrafts((previous) => ({
+                            ...previous,
+                            [item.criterionKey]: event.target.value,
+                          }))
+                        }
+                        className={inputClass}
+                      />
+                    ) : (
+                      <p id={inputId} className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted">
+                        Non applicabile a questo titolo.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted">
+                Lascia vuoto un campo per rimuovere quel voto. Criterio «Sviluppo della relazione romantica»: solo anime Romance (o con tag pertinente in v0.2).
+              </p>
+              <Button variant="secondary" onClick={() => void handleSaveSecondary()} disabled={saving}>
+                Salva valutazioni secondarie
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {entry ? (
           <div className="mt-6 border-t border-border pt-5">

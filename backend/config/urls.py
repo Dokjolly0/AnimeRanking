@@ -3,6 +3,7 @@ from django.urls import include, path
 # Importa la registrazione dei modelli sul custom AdminSite.
 import apps.accounts.admin  # noqa: F401
 import apps.catalog.admin  # noqa: F401
+import apps.ratings.admin  # noqa: F401
 from api.v1 import api
 from apps.accounts.admin_site import admin_site
 

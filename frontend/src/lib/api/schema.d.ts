@@ -243,6 +243,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/library/{anime_id}/secondary-ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Secondary Ratings View */
+        get: operations["api_ratings_get_secondary_ratings_view"];
+        /** Put Secondary Ratings View */
+        put: operations["api_ratings_put_secondary_ratings_view"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -289,6 +307,23 @@ export interface paths {
         };
         /** Rankings View */
         get: operations["api_rankings_rankings_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rating-criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rating Criteria */
+        get: operations["api_ratings_list_rating_criteria"];
         put?: never;
         post?: never;
         delete?: never;
@@ -707,6 +742,10 @@ export interface components {
         RankingItemOut: {
             /** Animeid */
             animeId: number;
+            /** Criterionkey */
+            criterionKey?: string | null;
+            /** Criterionscore */
+            criterionScore?: number | null;
             /** Externalprovider */
             externalProvider?: string | null;
             /** Externalscore */
@@ -731,6 +770,10 @@ export interface components {
         };
         /** RankingResponse */
         RankingResponse: {
+            /** Criterionkey */
+            criterionKey?: string | null;
+            /** Criterionlabel */
+            criterionLabel?: string | null;
             /** Items */
             items: components["schemas"]["RankingItemOut"][];
             /** Nextcursor */
@@ -747,6 +790,13 @@ export interface components {
              * Format: date-time
              */
             updatedAt: string;
+        };
+        /** RatingCriterionOut */
+        RatingCriterionOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
         };
         /**
          * ReleaseStatus
@@ -781,6 +831,35 @@ export interface components {
             nextCursor?: string | null;
             /** Total */
             total: number;
+        };
+        /** SecondaryRatingItemOut */
+        SecondaryRatingItemOut: {
+            /** Applicable */
+            applicable: boolean;
+            /** Criterionkey */
+            criterionKey: string;
+            /** Label */
+            label: string;
+            /** Score */
+            score?: number | null;
+        };
+        /** SecondaryRatingsOut */
+        SecondaryRatingsOut: {
+            /** Animeid */
+            animeId: number;
+            /** Averagescore */
+            averageScore?: number | null;
+            /** Compiledcount */
+            compiledCount: number;
+            /** Items */
+            items: components["schemas"]["SecondaryRatingItemOut"][];
+        };
+        /** SecondaryRatingsUpdateRequest */
+        SecondaryRatingsUpdateRequest: {
+            /** Scores */
+            scores: {
+                [key: string]: unknown;
+            };
         };
         /** StatsCounts */
         StatsCounts: {
@@ -1239,6 +1318,54 @@ export interface operations {
             };
         };
     };
+    api_ratings_get_secondary_ratings_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondaryRatingsOut"];
+                };
+            };
+        };
+    };
+    api_ratings_put_secondary_ratings_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondaryRatingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondaryRatingsOut"];
+                };
+            };
+        };
+    };
     api_me_get_me: {
         parameters: {
             query?: never;
@@ -1291,6 +1418,7 @@ export interface operations {
                 yearTo?: number | null;
                 format?: components["schemas"]["Format"] | null;
                 provider?: string | null;
+                criterion?: string | null;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -1307,6 +1435,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RankingResponse"];
+                };
+            };
+        };
+    };
+    api_ratings_list_rating_criteria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingCriterionOut"][];
                 };
             };
         };

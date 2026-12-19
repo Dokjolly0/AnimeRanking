@@ -11,6 +11,7 @@ from django.db.models.functions import Coalesce
 from apps.catalog.models import Anime, AnimeTitle, ExternalRating, Genre
 from apps.library.models import UserAnime
 from apps.library.services import tenths_to_score
+from apps.ratings.models import RatingCriterion
 
 
 class RankingValidationError(ValueError):
@@ -68,6 +69,7 @@ def filters_fingerprint(
     year_to: int | None,
     anime_format: str | None,
     provider: str | None,
+    criterion: str | None = None,
 ) -> str:
     return "|".join(
         [
@@ -80,6 +82,7 @@ def filters_fingerprint(
             f"yearTo={year_to if year_to is not None else ''}",
             f"format={anime_format or ''}",
             f"provider={provider or ''}",
+            f"criterion={criterion or ''}",
         ]
     )
 
@@ -231,6 +234,118 @@ def get_personal_ranking(
         items=items,
         total=total,
         scope="my-rated-anime",
+        next_payload=next_payload,
+    )
+
+
+def get_criterion_ranking(
+    user,
+    criterion: RatingCriterion,
+    *,
+    genres: tuple[str, ...] = (),
+    genre_mode: str = "all",
+    status: str | None = None,
+    favorite: bool | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    anime_format: str | None = None,
+    limit: int = 20,
+    after: dict | None = None,
+) -> RankingResult:
+    """Ranking personale per criterio secondario (v0.2).
+
+    Universo: anime dell'utente con quel criterio compilato, ordinati per voto
+    secondario decrescente, poi titolo normalizzato e ID (stessi tie-break del
+    ranking personale).
+    """
+    validate_common(
+        genres=genres,
+        genre_mode=genre_mode,
+        year_from=year_from,
+        year_to=year_to,
+        limit=limit,
+    )
+    if status is not None and status not in UserAnime.Status.values:
+        raise RankingValidationError("Stato personale non valido.")
+    if anime_format is not None and anime_format not in Anime.Format.values:
+        raise RankingValidationError("Formato non valido.")
+
+    base = (
+        UserAnime.objects.filter(user=user, secondary_ratings__criterion=criterion)
+        .annotate(
+            title_key=_normalized_title_annotation(
+                outer_ref="anime_id", fallback_field="anime__title_display"
+            ),
+            criterion_score=F("secondary_ratings__score_tenths"),
+        )
+        .select_related("anime")
+    )
+    base = _apply_common_filters(
+        base,
+        anime_path="anime",
+        genres=genres,
+        genre_mode=genre_mode,
+        year_from=year_from,
+        year_to=year_to,
+        anime_format=anime_format,
+    )
+    if status is not None:
+        base = base.filter(status=status)
+    if favorite is not None:
+        base = base.filter(favorite=favorite)
+
+    total = base.count()
+    queryset = base.order_by("-criterion_score", "title_key", "anime_id")
+    offset = 0
+    if after:
+        offset = int(after["offset"])
+        score = int(after["score_tenths"])
+        title_key = str(after["title_key"])
+        anime_id = int(after["anime_id"])
+        queryset = queryset.filter(
+            Q(criterion_score__lt=score)
+            | Q(criterion_score=score, title_key__gt=title_key)
+            | Q(criterion_score=score, title_key=title_key, anime_id__gt=anime_id)
+        )
+
+    rows = list(queryset[: limit + 1])
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+
+    items: list[dict] = []
+    for index, entry in enumerate(rows):
+        item = _serialize_base(entry.anime)
+        personal_score = (
+            float(tenths_to_score(entry.score_tenths))
+            if entry.score_tenths is not None
+            else None
+        )
+        item.update(
+            {
+                "rank": offset + index + 1,
+                "personal_score": personal_score,
+                "external_score": None,
+                "external_provider": None,
+                "external_vote_count": None,
+                "criterion_key": criterion.key,
+                "criterion_score": float(tenths_to_score(entry.criterion_score)),
+            }
+        )
+        items.append(item)
+
+    next_payload = None
+    if has_more and rows:
+        last = rows[-1]
+        next_payload = {
+            "score_tenths": last.criterion_score,
+            "title_key": last.title_key or "",
+            "anime_id": last.anime_id,
+            "offset": offset + len(rows),
+        }
+    return RankingResult(
+        items=items,
+        total=total,
+        scope=f"my-criterion:{criterion.key}",
         next_payload=next_payload,
     )
 

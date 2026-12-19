@@ -114,6 +114,16 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
   await page.getByRole("button", { name: "Salva date" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Date aggiornate." })).toBeVisible();
 
+  // Valutazioni secondarie v0.2: media dei criteri compilati senza toccare il voto principale.
+  await page.getByLabel("Trama").fill("8,5");
+  await page.getByLabel("Personaggi").fill("9,0");
+  await page.getByRole("button", { name: "Salva valutazioni secondarie" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Valutazioni secondarie salvate." }),
+  ).toBeVisible();
+  await expect(page.getByText("Media criteri: 8,75 (2)")).toBeVisible();
+  await expect(page.getByText("Voto attuale: 9,5")).toBeVisible();
+
   // 4. Dashboard: riepilogo, in visione con +1 episodio e genere preferito.
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page).toHaveURL("http://localhost:3000/");
@@ -150,6 +160,15 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
   await expect(page.getByText("external-snapshots:local-catalog")).toBeVisible();
   await expect(page.getByText("8,5", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/Fonte: fake/).first()).toBeVisible();
+
+  await page.getByLabel("Sorgente").selectOption("criterion");
+  await page.getByLabel("Criterio secondario").selectOption("plot");
+  await page.getByRole("button", { name: "Mostra ranking" }).click();
+  await expect(page.getByRole("heading", { name: "Ranking per criterio: Trama" })).toBeVisible();
+  await expect(page.getByText("my-criterion:plot")).toBeVisible();
+  await expect(page.getByText("8,5", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Voto personale: 9,5")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Romance E2E Uno" })).toBeVisible();
 
   // 7. Impostazioni: profilo, attivazione MFA TOTP, export JSON, logout-all.
   await page.getByRole("link", { name: "Impostazioni", exact: true }).click();

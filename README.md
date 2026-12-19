@@ -42,6 +42,7 @@ anime-rank/
 - [`docs/development/contract.md`](docs/development/contract.md) — contratto OpenAPI versionato, export schema e client TypeScript generato
 - [`docs/development/e2e.md`](docs/development/e2e.md) — test end-to-end Playwright (backend + frontend reali, MFA, export, mobile 360 px)
 - [`docs/development/ci.md`](docs/development/ci.md) — GitHub Actions, test backend su PostgreSQL reale e test di concorrenza
+- [`docs/development/secondary-ratings.md`](docs/development/secondary-ratings.md) — valutazioni secondarie per criterio, media e ranking per criterio (v0.2)
 - [`docs/operations/backup.md`](docs/operations/backup.md) — backup PostgreSQL cifrato, gestione chiave, restore-check su database isolato
 - [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) — manutenzione, troubleshooting e recovery
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend

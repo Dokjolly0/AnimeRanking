@@ -1247,6 +1247,28 @@
             "title": "Animeid",
             "type": "integer"
           },
+          "criterionKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterionkey"
+          },
+          "criterionScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterionscore"
+          },
           "externalProvider": {
             "anyOf": [
               {
@@ -1333,6 +1355,28 @@
       "RankingResponse": {
         "additionalProperties": false,
         "properties": {
+          "criterionKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterionkey"
+          },
+          "criterionLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterionlabel"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/RankingItemOut"
@@ -1381,6 +1425,25 @@
           "total"
         ],
         "title": "RankingResponse",
+        "type": "object"
+      },
+      "RatingCriterionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "RatingCriterionOut",
         "type": "object"
       },
       "ReleaseStatus": {
@@ -1461,6 +1524,94 @@
           "total"
         ],
         "title": "SearchResponse",
+        "type": "object"
+      },
+      "SecondaryRatingItemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "applicable": {
+            "title": "Applicable",
+            "type": "boolean"
+          },
+          "criterionKey": {
+            "title": "Criterionkey",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "required": [
+          "criterionKey",
+          "label",
+          "applicable"
+        ],
+        "title": "SecondaryRatingItemOut",
+        "type": "object"
+      },
+      "SecondaryRatingsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "title": "Animeid",
+            "type": "integer"
+          },
+          "averageScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagescore"
+          },
+          "compiledCount": {
+            "title": "Compiledcount",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SecondaryRatingItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "animeId",
+          "items",
+          "compiledCount"
+        ],
+        "title": "SecondaryRatingsOut",
+        "type": "object"
+      },
+      "SecondaryRatingsUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "scores": {
+            "additionalProperties": true,
+            "title": "Scores",
+            "type": "object"
+          }
+        },
+        "required": [
+          "scores"
+        ],
+        "title": "SecondaryRatingsUpdateRequest",
         "type": "object"
       },
       "StatsCounts": {
@@ -2311,6 +2462,88 @@
         ]
       }
     },
+    "/api/v1/library/{anime_id}/secondary-ratings": {
+      "get": {
+        "operationId": "api_ratings_get_secondary_ratings_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondaryRatingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Secondary Ratings View",
+        "tags": [
+          "ratings"
+        ]
+      },
+      "put": {
+        "operationId": "api_ratings_put_secondary_ratings_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondaryRatingsUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondaryRatingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Put Secondary Ratings View",
+        "tags": [
+          "ratings"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "api_me_get_me",
@@ -2510,6 +2743,23 @@
           },
           {
             "in": "query",
+            "name": "criterion",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Criterion"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -2557,6 +2807,37 @@
         "summary": "Rankings View",
         "tags": [
           "rankings"
+        ]
+      }
+    },
+    "/api/v1/rating-criteria": {
+      "get": {
+        "operationId": "api_ratings_list_rating_criteria",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RatingCriterionOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Rating Criteria",
+        "tags": [
+          "ratings"
         ]
       }
     },
