@@ -17,7 +17,9 @@ from apps.rankings.services import (
     RankingValidationError,
     filters_fingerprint,
     get_criterion_ranking,
+    get_difference_ranking,
     get_external_ranking,
+    get_hidden_gems_ranking,
     get_personal_ranking,
     normalize_genre_slugs,
 )
@@ -53,6 +55,8 @@ class RankingItemOut(APISchema):
     external_vote_count: int | None = None
     criterion_key: str | None = None
     criterion_score: float | None = None
+    difference: float | None = None
+    external_popularity: float | None = None
 
 
 class RankingResponse(APISchema):
@@ -88,6 +92,16 @@ def rankings_view(
     anime_format: Anime.Format | None = Query(default=None, alias="format"),  # noqa: B008
     provider: str | None = Query(default=None, max_length=50),  # noqa: B008
     criterion: str | None = Query(default=None, max_length=50),  # noqa: B008
+    difference_sign: str = Query(default="all", alias="differenceSign", max_length=10),  # noqa: B008
+    min_external_score: float | None = Query(  # noqa: B008
+        default=None, alias="minExternalScore", ge=0, le=10
+    ),
+    max_popularity: float | None = Query(  # noqa: B008
+        default=None, alias="maxPopularity", ge=0, le=1_000_000_000
+    ),
+    min_vote_count: int | None = Query(  # noqa: B008
+        default=None, alias="minVoteCount", ge=0
+    ),
     tags: str | None = Query(default=None, max_length=200),  # noqa: B008
     tag_mode: str = Query(default="all", alias="tagMode", max_length=10),  # noqa: B008
     spoiler_tags: str = Query(default="include", alias="spoilerTags", max_length=10),  # noqa: B008
@@ -95,16 +109,63 @@ def rankings_view(
     cursor: str | None = Query(default=None),  # noqa: B008
 ):
     source = source.strip().lower()
-    if source not in ("personal", "external", "criterion"):
+    if source not in ("personal", "external", "criterion", "difference", "hidden-gems"):
         _raise_ranking_error(
             RankingValidationError(
-                "Sorgente non supportata: usare personal, external oppure criterion."
+                "Sorgente non supportata: usare personal, external, criterion, "
+                "difference oppure hidden-gems."
             )
         )
     genre_mode = genre_mode.strip().lower()
     provider = provider.strip() if provider else None
     status_value = status.value if status is not None else None
     format_value = anime_format.value if anime_format is not None else None
+    difference_sign = difference_sign.strip().lower()
+    difference_sign = {"positive": "above", "negative": "below"}.get(
+        difference_sign, difference_sign
+    )
+    if difference_sign not in ("all", "above", "below", "equal"):
+        _raise_ranking_error(
+            RankingValidationError(
+                "differenceSign deve essere all, above, below oppure equal."
+            )
+        )
+    if source != "difference" and difference_sign != "all":
+        _raise_ranking_error(
+            RankingValidationError(
+                "Il parametro differenceSign è valido solo con source=difference."
+            )
+        )
+    hidden_defaults = {"minExternalScore": 8.0, "maxPopularity": 5000.0, "minVoteCount": 100}
+    if source == "hidden-gems":
+        min_external_value = (
+            min_external_score
+            if min_external_score is not None
+            else hidden_defaults["minExternalScore"]
+        )
+        max_popularity_value = (
+            max_popularity if max_popularity is not None else hidden_defaults["maxPopularity"]
+        )
+        min_vote_count_value = (
+            min_vote_count if min_vote_count is not None else hidden_defaults["minVoteCount"]
+        )
+        if max_popularity_value <= 0:
+            _raise_ranking_error(
+                RankingValidationError("maxPopularity deve essere maggiore di zero.")
+            )
+    else:
+        if (
+            min_external_score is not None
+            or max_popularity is not None
+            or min_vote_count is not None
+        ):
+            _raise_ranking_error(
+                RankingValidationError(
+                    "minExternalScore, maxPopularity e minVoteCount sono validi solo "
+                    "con source=hidden-gems."
+                )
+            )
+        min_external_value = max_popularity_value = min_vote_count_value = None
     criterion_obj: RatingCriterion | None = None
     criterion_key: str | None = None
     if source == "criterion":
@@ -150,6 +211,10 @@ def rankings_view(
         tag_ids=tag_ids,
         tag_mode=tag_mode_value,
         spoiler_tags=spoiler_tags_value,
+        difference_sign=difference_sign,
+        min_external_score=min_external_value,
+        max_popularity=max_popularity_value,
+        min_vote_count=min_vote_count_value,
     )
 
     after: dict | None = None
@@ -176,6 +241,23 @@ def rankings_view(
             after = {
                 "offset": payload["offset"],
                 "score_tenths": payload["score_tenths"],
+                "title_key": payload["title_key"],
+                "anime_id": payload["anime_id"],
+            }
+        elif source == "difference":
+            if not (
+                isinstance(payload.get("difference"), str)
+                and isinstance(payload.get("title_key"), str)
+                and isinstance(payload.get("anime_id"), int)
+            ):
+                raise _invalid_cursor()
+            try:
+                Decimal(payload["difference"])
+            except InvalidOperation as exc:
+                raise _invalid_cursor() from exc
+            after = {
+                "offset": payload["offset"],
+                "difference": payload["difference"],
                 "title_key": payload["title_key"],
                 "anime_id": payload["anime_id"],
             }
@@ -234,6 +316,47 @@ def rankings_view(
                 limit=limit,
                 after=after,
             )
+        elif source == "difference":
+            result = get_difference_ranking(
+                request.user,
+                genres=genre_slugs,
+                genre_mode=genre_mode,
+                status=status_value,
+                favorite=favorite,
+                year_from=year_from,
+                year_to=year_to,
+                anime_format=format_value,
+                provider=provider,
+                difference_sign=difference_sign,
+                tag_ids=tag_ids,
+                tag_mode=tag_mode_value,
+                spoiler_tags=spoiler_tags_value,
+                limit=limit,
+                after=after,
+            )
+        elif source == "hidden-gems":
+            assert min_external_value is not None
+            assert max_popularity_value is not None
+            assert min_vote_count_value is not None
+            result = get_hidden_gems_ranking(
+                request.user,
+                genres=genre_slugs,
+                genre_mode=genre_mode,
+                status=status_value,
+                favorite=favorite,
+                year_from=year_from,
+                year_to=year_to,
+                anime_format=format_value,
+                provider=provider,
+                min_external_score=Decimal(str(min_external_value)),
+                max_popularity=Decimal(str(max_popularity_value)),
+                min_vote_count=int(min_vote_count_value),
+                tag_ids=tag_ids,
+                tag_mode=tag_mode_value,
+                spoiler_tags=spoiler_tags_value,
+                limit=limit,
+                after=after,
+            )
         else:
             result = get_external_ranking(
                 request.user,
@@ -266,10 +389,11 @@ def rankings_view(
             salt=CURSOR_SALT,
         )
 
+    score_scale = ScoreScale(min=-10, max=10) if source == "difference" else ScoreScale()
     return RankingResponse(
         source=source,
         scope=result.scope,
-        score_scale=ScoreScale(),
+        score_scale=score_scale,
         updated_at=timezone.now(),
         items=[RankingItemOut.model_validate(item) for item in result.items],
         total=result.total,

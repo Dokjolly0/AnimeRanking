@@ -14,7 +14,8 @@ type RatingCriterion = components["schemas"]["RatingCriterionOut"];
 type TagOut = components["schemas"]["TagOut"];
 type CollectionKind = "MANUAL" | "DYNAMIC";
 type CollectionVisibility = "PRIVATE" | "FRIENDS" | "PUBLIC";
-type SourceValue = "personal" | "external" | "criterion";
+type SourceValue = "personal" | "external" | "criterion" | "difference" | "hidden-gems";
+type DifferenceSign = "all" | "above" | "below" | "equal";
 
 const inputClass =
   "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong";
@@ -53,6 +54,10 @@ export default function CollectionsPage() {
   const [yearTo, setYearTo] = useState("");
   const [animeFormat, setAnimeFormat] = useState("");
   const [provider, setProvider] = useState("");
+  const [differenceSign, setDifferenceSign] = useState<DifferenceSign>("all");
+  const [minExternalScore, setMinExternalScore] = useState("");
+  const [maxPopularity, setMaxPopularity] = useState("");
+  const [minVoteCount, setMinVoteCount] = useState("");
   const [tagIds, setTagIds] = useState<number[]>([]);
   const [tagMode, setTagMode] = useState<"all" | "any">("all");
   const [spoilerTags, setSpoilerTags] = useState<"include" | "exclude" | "only">("include");
@@ -148,6 +153,27 @@ export default function CollectionsPage() {
         setFormError("L'anno iniziale non può essere maggiore dell'anno finale.");
         return;
       }
+      const parsedMinScore =
+        source === "hidden-gems" && minExternalScore.trim() ? Number(minExternalScore) : null;
+      const parsedMaxPopularity =
+        source === "hidden-gems" && maxPopularity.trim() ? Number(maxPopularity) : null;
+      const parsedMinVotes =
+        source === "hidden-gems" && minVoteCount.trim() ? Number(minVoteCount) : null;
+      if (
+        parsedMinScore !== null &&
+        (!Number.isFinite(parsedMinScore) || parsedMinScore < 0 || parsedMinScore > 10)
+      ) {
+        setFormError("Il voto esterno minimo deve essere un numero tra 0 e 10.");
+        return;
+      }
+      if (parsedMaxPopularity !== null && (!Number.isFinite(parsedMaxPopularity) || parsedMaxPopularity <= 0)) {
+        setFormError("La popolarità massima deve essere un numero maggiore di zero.");
+        return;
+      }
+      if (parsedMinVotes !== null && (!Number.isInteger(parsedMinVotes) || parsedMinVotes < 0)) {
+        setFormError("Il numero minimo di voti deve essere un intero non negativo.");
+        return;
+      }
       filterConfig = {
         schemaVersion: 1,
         source,
@@ -158,11 +184,18 @@ export default function CollectionsPage() {
         yearFrom: parsedYearFrom,
         yearTo: parsedYearTo,
         format: animeFormat || null,
-        provider: source === "external" && provider.trim() ? provider.trim() : null,
+        provider:
+          ["external", "difference", "hidden-gems"].includes(source) && provider.trim()
+            ? provider.trim()
+            : null,
         criterion: source === "criterion" ? criterion : null,
         tags: tagIds,
         tagMode,
         spoilerTags,
+        differenceSign: source === "difference" ? differenceSign : "all",
+        minExternalScore: parsedMinScore,
+        maxPopularity: parsedMaxPopularity,
+        minVoteCount: parsedMinVotes,
       };
     }
     setSaving(true);
@@ -288,9 +321,81 @@ export default function CollectionsPage() {
                   >
                     <option value="personal">Personale (miei voti)</option>
                     <option value="criterion">Criterio secondario</option>
+                    <option value="difference">Sopra/sotto community (differenza)</option>
+                    <option value="hidden-gems">Hidden gems (voto alto, bassa popolarità)</option>
                     <option value="external">Esterna (snapshot nel catalogo)</option>
                   </select>
                 </div>
+                {source === "difference" ? (
+                  <div>
+                    <label htmlFor="collection-difference-sign" className={labelClass}>
+                      Filtro differenza
+                    </label>
+                    <select
+                      id="collection-difference-sign"
+                      value={differenceSign}
+                      onChange={(event) =>
+                        setDifferenceSign(event.target.value as DifferenceSign)
+                      }
+                      className={inputClass}
+                    >
+                      <option value="all">Tutte le differenze</option>
+                      <option value="above">Sopra community</option>
+                      <option value="below">Sotto community</option>
+                      <option value="equal">In parità</option>
+                    </select>
+                  </div>
+                ) : null}
+                {source === "hidden-gems" ? (
+                  <>
+                    <div>
+                      <label htmlFor="collection-min-score" className={labelClass}>
+                        Voto esterno minimo
+                      </label>
+                      <input
+                        id="collection-min-score"
+                        type="number"
+                        min={0}
+                        max={10}
+                        step={0.1}
+                        placeholder="default 8.0"
+                        value={minExternalScore}
+                        onChange={(event) => setMinExternalScore(event.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="collection-max-popularity" className={labelClass}>
+                        Popolarità massima
+                      </label>
+                      <input
+                        id="collection-max-popularity"
+                        type="number"
+                        min={0}
+                        step={1}
+                        placeholder="default 5000"
+                        value={maxPopularity}
+                        onChange={(event) => setMaxPopularity(event.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="collection-min-votes" className={labelClass}>
+                        Voti minimi
+                      </label>
+                      <input
+                        id="collection-min-votes"
+                        type="number"
+                        min={0}
+                        step={1}
+                        placeholder="default 100"
+                        value={minVoteCount}
+                        onChange={(event) => setMinVoteCount(event.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                  </>
+                ) : null}
                 {source === "criterion" ? (
                   <div>
                     <label htmlFor="collection-criterion" className={labelClass}>
@@ -311,7 +416,7 @@ export default function CollectionsPage() {
                     </select>
                   </div>
                 ) : null}
-                {source === "external" ? (
+                {["external", "difference", "hidden-gems"].includes(source) ? (
                   <div>
                     <label htmlFor="collection-provider" className={labelClass}>
                       Provider esterno (opzionale)

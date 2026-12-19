@@ -2355,6 +2355,28 @@
             ],
             "title": "Criterionscore"
           },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "externalPopularity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Externalpopularity"
+          },
           "externalProvider": {
             "anyOf": [
               {
@@ -5035,6 +5057,70 @@
                 }
               ],
               "title": "Criterion"
+            }
+          },
+          {
+            "in": "query",
+            "name": "differenceSign",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "maxLength": 10,
+              "title": "Differencesign",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minExternalScore",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Minexternalscore"
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxPopularity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000000,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Maxpopularity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minVoteCount",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Minvotecount"
             }
           },
           {

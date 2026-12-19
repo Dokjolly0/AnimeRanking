@@ -71,6 +71,7 @@ class Command(BaseCommand):
                 "synopsis": "Fixture creata per i test end-to-end di AnimeRank.",
                 "raw_score": 85,
                 "votes": 500,
+                "popularity": 1200,
                 "external_id": "e2e-1",
             },
             {
@@ -85,6 +86,7 @@ class Command(BaseCommand):
                 "synopsis": "Seconda fixture E2E per ranking e ricerca.",
                 "raw_score": 90,
                 "votes": 120,
+                "popularity": 800,
                 "external_id": "e2e-2",
             },
             {
@@ -99,6 +101,7 @@ class Command(BaseCommand):
                 "synopsis": "Fixture E2E per formato film e genere azione.",
                 "raw_score": 70,
                 "votes": 30,
+                "popularity": 300,
                 "external_id": "e2e-3",
             },
         ]
@@ -128,6 +131,7 @@ class Command(BaseCommand):
                     raw_scale_min=Decimal("0"),
                     raw_scale_max=Decimal("100"),
                     vote_count=fixture["votes"],
+                    popularity=Decimal(fixture["popularity"]),
                     fetched_at=FIXED_FETCHED_AT,
                 ),
             )

@@ -303,6 +303,23 @@ def collection_results_view(
                 "title_key": payload["title_key"],
                 "anime_id": payload["anime_id"],
             }
+        elif source == "difference":
+            if not (
+                isinstance(payload.get("difference"), str)
+                and isinstance(payload.get("title_key"), str)
+                and isinstance(payload.get("anime_id"), int)
+            ):
+                raise _invalid_cursor()
+            try:
+                Decimal(payload["difference"])
+            except InvalidOperation as exc:
+                raise _invalid_cursor() from exc
+            after = {
+                "offset": payload["offset"],
+                "difference": payload["difference"],
+                "title_key": payload["title_key"],
+                "anime_id": payload["anime_id"],
+            }
         else:
             if not (
                 isinstance(payload.get("normalized_score"), str)
@@ -348,7 +365,9 @@ def collection_results_view(
         version=collection.version,
         source=source,
         scope=result.scope,
-        score_scale=ScoreScale(),
+        score_scale=(
+            ScoreScale(min=-10, max=10) if source == "difference" else ScoreScale()
+        ),
         updated_at=timezone.now(),
         items=[RankingItemOut.model_validate(item) for item in result.items],
         total=result.total,

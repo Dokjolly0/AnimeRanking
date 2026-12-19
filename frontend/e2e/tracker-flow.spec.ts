@@ -228,6 +228,24 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
   await expect(page.getByText("Voto personale: 9,5")).toBeVisible();
   await expect(page.getByRole("link", { name: "Romance E2E Uno" })).toBeVisible();
 
+  await page.getByLabel("Sorgente").selectOption("difference");
+  await page.getByRole("button", { name: "Mostra ranking" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Sopra/sotto community esterna" }),
+  ).toBeVisible();
+  await expect(page.getByText("community-difference:local-catalog")).toBeVisible();
+  await expect(page.getByText("+1,0", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Tuo voto: 9,5")).toBeVisible();
+  await expect(page.getByText("Esterno: 8,5")).toBeVisible();
+
+  await page.getByLabel("Sorgente").selectOption("hidden-gems");
+  await page.getByRole("button", { name: "Mostra ranking" }).click();
+  await expect(page.getByRole("heading", { name: "Hidden gems" })).toBeVisible();
+  await expect(page.getByText(/hidden-gems:local-catalog/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Romance E2E Due" })).toBeVisible();
+  await expect(page.locator("ol li").first()).toContainText("Romance E2E Due");
+  await expect(page.getByText(/Popolarità 800/)).toBeVisible();
+
   // 6b. Statistiche v0.3: aggregati, confronto community e attività mensile.
   await page.getByRole("link", { name: "Statistiche", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Statistiche", level: 1 })).toBeVisible();

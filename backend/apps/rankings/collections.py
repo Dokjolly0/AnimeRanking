@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.db import transaction
 from django.db.models import F, Max
 
@@ -12,7 +14,9 @@ from apps.rankings.services import (
     RankingResult,
     RankingValidationError,
     get_criterion_ranking,
+    get_difference_ranking,
     get_external_ranking,
+    get_hidden_gems_ranking,
     get_personal_ranking,
     normalize_genre_slugs,
 )
@@ -24,7 +28,7 @@ from apps.tags.filters import (
     validate_owned_tag_ids,
 )
 
-SUPPORTED_SOURCES = ("personal", "external", "criterion")
+SUPPORTED_SOURCES = ("personal", "external", "criterion", "difference", "hidden-gems")
 ALLOWED_CONFIG_KEYS = {
     "schemaVersion",
     "source",
@@ -40,6 +44,10 @@ ALLOWED_CONFIG_KEYS = {
     "tags",
     "tagMode",
     "spoilerTags",
+    "differenceSign",
+    "minExternalScore",
+    "maxPopularity",
+    "minVoteCount",
 }
 
 
@@ -127,6 +135,58 @@ def validate_filter_config(user, raw: object) -> dict:
                 )
         elif raw.get("criterion"):
             raise CollectionValidationError("criterion è valido solo con source=criterion.")
+        raw_difference_sign = str(raw.get("differenceSign") or "all").strip().lower()
+        difference_sign = {"positive": "above", "negative": "below"}.get(
+            raw_difference_sign, raw_difference_sign
+        )
+        if difference_sign not in ("all", "above", "below", "equal"):
+            raise CollectionValidationError(
+                "differenceSign deve essere all, above, below oppure equal."
+            )
+        if source != "difference" and difference_sign != "all":
+            raise CollectionValidationError(
+                "differenceSign è valido solo con source=difference."
+            )
+        hidden_keys_present = any(
+            key in raw and raw[key] is not None
+            for key in ("minExternalScore", "maxPopularity", "minVoteCount")
+        )
+        if source != "hidden-gems" and hidden_keys_present:
+            raise CollectionValidationError(
+                "minExternalScore, maxPopularity e minVoteCount sono validi solo "
+                "con source=hidden-gems."
+            )
+        min_external_score = None
+        max_popularity = None
+        min_vote_count = None
+        if source == "hidden-gems":
+            raw_min_score = raw.get("minExternalScore")
+            if raw_min_score is None:
+                min_external_score = 8.0
+            else:
+                if isinstance(raw_min_score, bool) or not isinstance(raw_min_score, (int, float)):
+                    raise CollectionValidationError("minExternalScore deve essere numerico.")
+                min_external_score = float(raw_min_score)
+                if min_external_score < 0 or min_external_score > 10:
+                    raise CollectionValidationError("minExternalScore deve essere tra 0 e 10.")
+            raw_max_pop = raw.get("maxPopularity")
+            if raw_max_pop is None:
+                max_popularity = 5000.0
+            else:
+                if isinstance(raw_max_pop, bool) or not isinstance(raw_max_pop, (int, float)):
+                    raise CollectionValidationError("maxPopularity deve essere numerico.")
+                max_popularity = float(raw_max_pop)
+                if max_popularity <= 0 or max_popularity > 1_000_000_000:
+                    raise CollectionValidationError("maxPopularity deve essere maggiore di zero.")
+            raw_min_votes = raw.get("minVoteCount")
+            if raw_min_votes is None:
+                min_vote_count = 100
+            else:
+                if isinstance(raw_min_votes, bool) or not isinstance(raw_min_votes, int):
+                    raise CollectionValidationError("minVoteCount deve essere un intero.")
+                min_vote_count = raw_min_votes
+                if min_vote_count < 0:
+                    raise CollectionValidationError("minVoteCount non può essere negativo.")
         raw_tags = raw.get("tags") or []
         if not isinstance(raw_tags, (list, tuple)):
             raise CollectionValidationError("tags deve essere una lista di ID interi.")
@@ -154,11 +214,15 @@ def validate_filter_config(user, raw: object) -> dict:
         "yearFrom": year_from,
         "yearTo": year_to,
         "format": anime_format or None,
-        "provider": provider if source == "external" else None,
+        "provider": provider if source in ("external", "difference", "hidden-gems") else None,
         "criterion": criterion_key,
         "tags": tag_ids,
         "tagMode": tag_mode,
         "spoilerTags": spoiler_tags,
+        "differenceSign": difference_sign if source == "difference" else None,
+        "minExternalScore": min_external_score,
+        "maxPopularity": max_popularity,
+        "minVoteCount": min_vote_count,
     }
     return normalized
 
@@ -442,6 +506,28 @@ def resolve_dynamic_collection(
             return get_personal_ranking(user, **common), None
         if source == "external":
             return get_external_ranking(user, provider=provider, **common), None
+        if source == "difference":
+            return (
+                get_difference_ranking(
+                    user,
+                    provider=provider,
+                    difference_sign=config.get("differenceSign") or "all",
+                    **common,
+                ),
+                None,
+            )
+        if source == "hidden-gems":
+            return (
+                get_hidden_gems_ranking(
+                    user,
+                    provider=provider,
+                    min_external_score=Decimal(str(config.get("minExternalScore", 8.0))),
+                    max_popularity=Decimal(str(config.get("maxPopularity", 5000.0))),
+                    min_vote_count=int(config.get("minVoteCount", 100)),
+                    **common,
+                ),
+                None,
+            )
         criterion = RatingCriterion.objects.filter(
             key=config["criterion"], active=True
         ).first()

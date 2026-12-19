@@ -1,4 +1,6 @@
-# Ranking (v0.1)
+# Ranking
+
+> v0.2/v0.3 estendono le sorgenti con `source=criterion` (vedi [`secondary-ratings.md`](secondary-ratings.md)), `source=difference` e `source=hidden-gems` (vedi [`rankings-community-sources.md`](rankings-community-sources.md)), oltre ai filtri tag/spoiler di [`personal-tags.md`](personal-tags.md). (v0.1)
 
 App logica `apps.rankings` + router `api/rankings.py`: classifiche **personali** e **esterne** (dagli snapshot `ExternalRating` presenti nel catalogo locale), generali o filtrate per genere, con filtri combinabili, ordinamento stabile, paginazione con cursore firmato e scope dichiarato.
 

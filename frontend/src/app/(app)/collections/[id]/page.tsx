@@ -362,7 +362,11 @@ export default function CollectionDetailPage() {
       ? "Ranking esterno"
       : results?.source === "criterion"
         ? `Criterio: ${results.criterionLabel ?? ""}`
-        : "Ranking personale";
+        : results?.source === "difference"
+          ? "Sopra/sotto community esterna"
+          : results?.source === "hidden-gems"
+            ? "Hidden gems"
+            : "Ranking personale";
 
   return (
     <div className="space-y-6">
@@ -590,6 +594,16 @@ export default function CollectionDetailPage() {
                     Calcolato sugli snapshot di voti esterni già presenti nel catalogo locale, non sull&apos;intero catalogo del provider.
                   </p>
                 ) : null}
+                {results.source === "difference" ? (
+                  <p>
+                    Titoli con voto personale e snapshot esterno disponibile; differenza = voto personale − voto esterno. I titoli senza una delle due valutazioni sono esclusi.
+                  </p>
+                ) : null}
+                {results.source === "hidden-gems" ? (
+                  <p>
+                    Titoli con snapshot esterno nel catalogo locale che rispettano le soglie salvate di voto minimo, popolarità massima e voti minimi; non è l&apos;intero catalogo del provider.
+                  </p>
+                ) : null}
                 {results.source === "personal" ? (
                   <p>Calcolato sui tuoi titoli con voto personale, dopo i filtri salvati.</p>
                 ) : null}
@@ -619,11 +633,13 @@ export default function CollectionDetailPage() {
             <ol className="space-y-2.5">
               {resultItems.map((item) => {
                 const score =
-                  results.source === "external"
-                    ? item.externalScore
-                    : results.source === "criterion"
-                      ? item.criterionScore
-                      : item.personalScore;
+                  results.source === "difference"
+                    ? item.difference
+                    : results.source === "external" || results.source === "hidden-gems"
+                      ? item.externalScore
+                      : results.source === "criterion"
+                        ? item.criterionScore
+                        : item.personalScore;
                 return (
                   <li
                     key={`${item.animeId}-${item.rank}`}
@@ -649,10 +665,21 @@ export default function CollectionDetailPage() {
                         <p className="mt-1 text-xs text-muted">
                           {[
                             item.startDate ? item.startDate.slice(0, 4) : null,
-                            results.source === "external" && item.externalProvider
+                            ["external", "difference", "hidden-gems"].includes(results.source) &&
+                            item.externalProvider
                               ? `Fonte: ${item.externalProvider}`
                               : null,
-                            results.source !== "external" && item.personalScore != null
+                            results.source === "hidden-gems" && item.externalPopularity != null
+                              ? `Popolarità ${formatScore(item.externalPopularity)}`
+                              : null,
+                            results.source === "difference" && item.personalScore != null
+                              ? `Tuo voto: ${formatScore(item.personalScore)}`
+                              : null,
+                            results.source === "difference" && item.externalScore != null
+                              ? `Esterno: ${formatScore(item.externalScore)}`
+                              : null,
+                            !["external", "difference", "hidden-gems"].includes(results.source) &&
+                            item.personalScore != null
                               ? `Voto personale: ${formatScore(item.personalScore)}`
                               : null,
                           ]
@@ -662,14 +689,20 @@ export default function CollectionDetailPage() {
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="text-2xl font-semibold tabular-nums text-accent-strong">
-                          {formatScore(score)}
+                          {results.source === "difference"
+                            ? `${(score ?? 0) > 0 ? "+" : (score ?? 0) < 0 ? "−" : ""}${formatScore(
+                                score === null || score === undefined ? null : Math.abs(score),
+                              )}`
+                            : formatScore(score)}
                         </p>
                         <p className="text-xs text-muted">
-                          {results.source === "external"
-                            ? "Voto esterno"
-                            : results.source === "criterion"
-                              ? "Voto criterio"
-                              : "Voto personale"}
+                          {results.source === "difference"
+                            ? "Differenza"
+                            : results.source === "external" || results.source === "hidden-gems"
+                              ? "Voto esterno"
+                              : results.source === "criterion"
+                                ? "Voto criterio"
+                                : "Voto personale"}
                         </p>
                       </div>
                     </div>

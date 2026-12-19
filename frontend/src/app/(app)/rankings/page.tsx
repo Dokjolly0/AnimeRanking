@@ -13,9 +13,10 @@ type GenreOut = components["schemas"]["GenreOut"];
 type RatingCriterion = components["schemas"]["RatingCriterionOut"];
 type TagOut = components["schemas"]["TagOut"];
 
-type SourceValue = "personal" | "external" | "criterion";
+type SourceValue = "personal" | "external" | "criterion" | "difference" | "hidden-gems";
 type TagMode = "all" | "any";
 type SpoilerTagFilter = "include" | "exclude" | "only";
+type DifferenceSign = "all" | "above" | "below" | "equal";
 type GenreMode = "all" | "any";
 type StatusValue = "" | components["schemas"]["Status"];
 type FormatValue = "" | components["schemas"]["Format"];
@@ -67,6 +68,10 @@ interface RankingFilters {
   tagIds: number[];
   tagMode: TagMode;
   spoilerTags: SpoilerTagFilter;
+  differenceSign: DifferenceSign;
+  minExternalScore: string;
+  maxPopularity: string;
+  minVoteCount: string;
 }
 
 function defaultFilters(): RankingFilters {
@@ -83,12 +88,27 @@ function defaultFilters(): RankingFilters {
     tagIds: [],
     tagMode: "all",
     spoilerTags: "include",
+    differenceSign: "all",
+    minExternalScore: "",
+    maxPopularity: "",
+    minVoteCount: "",
   };
 }
 
 function formatScore(value: number | null | undefined): string {
   if (value === null || value === undefined) return "—";
   return value.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+}
+
+function formatSigned(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  const formatted = Math.abs(value).toLocaleString("it-IT", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 2,
+  });
+  if (value > 0) return `+${formatted}`;
+  if (value < 0) return `−${formatted}`;
+  return formatted;
 }
 
 function extractErrorMessage(error: unknown): string | null {
@@ -121,6 +141,19 @@ function buildQuery(filters: RankingFilters) {
     tags: filters.tagIds.length > 0 ? filters.tagIds.join(",") : undefined,
     tagMode: filters.tagMode,
     spoilerTags: filters.spoilerTags,
+    differenceSign: filters.source === "difference" ? filters.differenceSign : undefined,
+    minExternalScore:
+      filters.source === "hidden-gems" && filters.minExternalScore.trim()
+        ? Number(filters.minExternalScore)
+        : undefined,
+    maxPopularity:
+      filters.source === "hidden-gems" && filters.maxPopularity.trim()
+        ? Number(filters.maxPopularity)
+        : undefined,
+    minVoteCount:
+      filters.source === "hidden-gems" && filters.minVoteCount.trim()
+        ? Number(filters.minVoteCount)
+        : undefined,
     limit: 20,
   };
 }
@@ -146,6 +179,26 @@ function validateFilters(filters: RankingFilters): string | null {
     Number(filters.yearFrom) > Number(filters.yearTo)
   ) {
     return "L'anno iniziale non può essere maggiore dell'anno finale.";
+  }
+  if (filters.source === "hidden-gems") {
+    if (filters.minExternalScore.trim()) {
+      const value = Number(filters.minExternalScore);
+      if (!Number.isFinite(value) || value < 0 || value > 10) {
+        return "Il voto esterno minimo deve essere un numero tra 0 e 10.";
+      }
+    }
+    if (filters.maxPopularity.trim()) {
+      const value = Number(filters.maxPopularity);
+      if (!Number.isFinite(value) || value <= 0) {
+        return "La popolarità massima deve essere un numero maggiore di zero.";
+      }
+    }
+    if (filters.minVoteCount.trim()) {
+      const value = Number(filters.minVoteCount);
+      if (!Number.isInteger(value) || value < 0) {
+        return "Il numero minimo di voti deve essere un intero non negativo.";
+      }
+    }
   }
   return null;
 }
@@ -200,6 +253,10 @@ export default function RankingsPage() {
             yearTo: query.yearTo,
             provider: query.provider,
             criterion: query.criterion,
+            differenceSign: query.differenceSign,
+            minExternalScore: query.minExternalScore,
+            maxPopularity: query.maxPopularity,
+            minVoteCount: query.minVoteCount,
             tags: query.tags,
             tagMode: query.tagMode,
             spoilerTags: query.spoilerTags,
@@ -307,6 +364,10 @@ export default function RankingsPage() {
             yearTo: query.yearTo,
             provider: query.provider,
             criterion: query.criterion,
+            differenceSign: query.differenceSign,
+            minExternalScore: query.minExternalScore,
+            maxPopularity: query.maxPopularity,
+            minVoteCount: query.minVoteCount,
             tags: query.tags,
             tagMode: query.tagMode,
             spoilerTags: query.spoilerTags,
@@ -332,6 +393,9 @@ export default function RankingsPage() {
 
   const isExternal = applied.source === "external";
   const isCriterion = applied.source === "criterion";
+  const isDifference = applied.source === "difference";
+  const isHiddenGems = applied.source === "hidden-gems";
+  const isExternalLike = isExternal || isHiddenGems || isDifference;
   const criterionLabel = data?.criterionLabel ?? criteria.find((item) => item.key === applied.criterion)?.label ?? "Criterio";
 
   return (
@@ -341,7 +405,7 @@ export default function RankingsPage() {
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-accent-strong">Classifiche</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Ranking</h1>
           <p className="mt-1.5 text-sm text-muted">
-            Classifiche personali, per criterio secondario o basate sui voti esterni presenti nel catalogo, generali o filtrate per genere.
+            Classifiche personali, per criterio secondario, sopra/sotto la community esterna, hidden gems o basate sui voti esterni presenti nel catalogo, generali o filtrate per genere.
           </p>
         </div>
       </header>
@@ -361,9 +425,81 @@ export default function RankingsPage() {
               >
                 <option value="personal">Personale (i miei voti)</option>
                 <option value="criterion">Criterio secondario (v0.2)</option>
+                <option value="difference">Sopra/sotto community (differenza)</option>
+                <option value="hidden-gems">Hidden gems (voto alto, bassa popolarità)</option>
                 <option value="external">Esterna (snapshot nel catalogo locale)</option>
               </select>
             </div>
+            {isDifference ? (
+              <div>
+                <label htmlFor="rank-difference-sign" className={labelClass}>
+                  Filtro differenza
+                </label>
+                <select
+                  id="rank-difference-sign"
+                  value={draft.differenceSign}
+                  onChange={(event) =>
+                    updateDraft("differenceSign", event.target.value as DifferenceSign)
+                  }
+                  className={inputClass}
+                >
+                  <option value="all">Tutte le differenze</option>
+                  <option value="above">Sopra community (maggiore di 0)</option>
+                  <option value="below">Sotto community (minore di 0)</option>
+                  <option value="equal">In parità</option>
+                </select>
+              </div>
+            ) : null}
+            {isHiddenGems ? (
+              <>
+                <div>
+                  <label htmlFor="rank-min-score" className={labelClass}>
+                    Voto esterno minimo
+                  </label>
+                  <input
+                    id="rank-min-score"
+                    type="number"
+                    min={0}
+                    max={10}
+                    step={0.1}
+                    placeholder="default 8.0"
+                    value={draft.minExternalScore}
+                    onChange={(event) => updateDraft("minExternalScore", event.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="rank-max-popularity" className={labelClass}>
+                    Popolarità massima
+                  </label>
+                  <input
+                    id="rank-max-popularity"
+                    type="number"
+                    min={0}
+                    step={1}
+                    placeholder="default 5000"
+                    value={draft.maxPopularity}
+                    onChange={(event) => updateDraft("maxPopularity", event.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="rank-min-votes" className={labelClass}>
+                    Voti minimi
+                  </label>
+                  <input
+                    id="rank-min-votes"
+                    type="number"
+                    min={0}
+                    step={1}
+                    placeholder="default 100"
+                    value={draft.minVoteCount}
+                    onChange={(event) => updateDraft("minVoteCount", event.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              </>
+            ) : null}
             {draft.source === "criterion" ? (
               <div>
                 <label htmlFor="rank-criterion" className={labelClass}>
@@ -495,7 +631,7 @@ export default function RankingsPage() {
                 <option value="only">Solo tag spoiler</option>
               </select>
             </div>
-            {draft.source === "external" ? (
+            {["external", "difference", "hidden-gems"].includes(draft.source) ? (
               <div className="sm:col-span-2 lg:col-span-3">
                 <label htmlFor="rank-provider" className={labelClass}>
                   Provider esterno (opzionale)
@@ -629,7 +765,11 @@ export default function RankingsPage() {
                   ? "Ranking personale"
                   : data.source === "criterion"
                     ? `Ranking per criterio: ${criterionLabel}`
-                    : "Ranking esterno"}
+                    : data.source === "difference"
+                      ? "Sopra/sotto community esterna"
+                      : data.source === "hidden-gems"
+                        ? "Hidden gems"
+                        : "Ranking esterno"}
               </h2>
               <p className="text-sm text-muted">
                 {data.total} {data.total === 1 ? "risultato" : "risultati"} · scala {data.scoreScale.min}–{data.scoreScale.max}
@@ -637,11 +777,15 @@ export default function RankingsPage() {
             </div>
             <p className="text-xs leading-5 text-muted">
               Ambito: <code className="rounded bg-background/60 px-1.5 py-0.5">{data.scope}</code>
-              {isExternal
-                ? " — calcolato sugli snapshot di voti esterni già presenti nel catalogo locale, non sull'intero catalogo del provider."
-                : isCriterion
-                  ? " — calcolato sui titoli della tua libreria con questo criterio secondario compilato, dopo i filtri selezionati."
-                  : " — calcolato sui titoli della tua libreria con un voto personale, dopo i filtri selezionati."}
+              {isDifference
+                ? " — titoli della tua libreria con voto personale e uno snapshot esterno disponibile; differenza = voto personale − voto esterno (i titoli senza una delle due valutazioni sono esclusi)."
+                : isHiddenGems
+                  ? " — titoli con snapshot esterno nel catalogo locale che rispettano le soglie esplicite di voto, popolarità massima e voti minimi; non rappresenta l'intero catalogo del provider."
+                  : isExternal
+                    ? " — calcolato sugli snapshot di voti esterni già presenti nel catalogo locale, non sull'intero catalogo del provider."
+                    : isCriterion
+                      ? " — calcolato sui titoli della tua libreria con questo criterio secondario compilato, dopo i filtri selezionati."
+                      : " — calcolato sui titoli della tua libreria con un voto personale, dopo i filtri selezionati."}
             </p>
           </div>
 
@@ -653,7 +797,11 @@ export default function RankingsPage() {
                   ? "Prova ad allargare i filtri o a valutare nuovi titoli dalla tua libreria."
                   : data.source === "criterion"
                     ? "Prova ad allargare i filtri o a compilare questo criterio secondario dalla scheda di un anime."
-                    : "Potrebbero non esserci ancora voti esterni nel catalogo per questi filtri, oppure il provider non è configurato."}
+                    : data.source === "difference"
+                      ? "Servono titoli con voto personale e uno snapshot esterno disponibile; prova ad allargare il filtro differenza o i generi."
+                      : data.source === "hidden-gems"
+                        ? "Nessuno snapshot esterno rispetta queste soglie: prova ad abbassare il voto minimo o ad aumentare popolarità massima/voti minimi."
+                        : "Potrebbero non esserci ancora voti esterni nel catalogo per questi filtri, oppure il provider non è configurato."}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button variant="secondary" size="sm" onClick={handleReset}>
@@ -670,11 +818,13 @@ export default function RankingsPage() {
           ) : (
             <ol className="space-y-2.5">
               {items.map((item) => {
-                const score = isExternal
-                  ? item.externalScore
-                  : isCriterion
-                    ? item.criterionScore
-                    : item.personalScore;
+                const score = isDifference
+                  ? item.difference
+                  : isExternalLike
+                    ? item.externalScore
+                    : isCriterion
+                      ? item.criterionScore
+                      : item.personalScore;
                 return (
                   <li
                     key={`${item.animeId}-${item.rank}`}
@@ -701,9 +851,20 @@ export default function RankingsPage() {
                           {[
                             FORMAT_LABELS[item.format] ?? item.format,
                             item.startDate ? item.startDate.slice(0, 4) : null,
-                            isExternal && item.externalProvider ? `Fonte: ${item.externalProvider}` : null,
-                            isExternal && item.externalVoteCount != null
+                            isExternalLike && item.externalProvider
+                              ? `Fonte: ${item.externalProvider}`
+                              : null,
+                            isExternalLike && item.externalVoteCount != null
                               ? `${item.externalVoteCount.toLocaleString("it-IT")} voti`
+                              : null,
+                            isHiddenGems && item.externalPopularity != null
+                              ? `Popolarità ${formatScore(item.externalPopularity)}`
+                              : null,
+                            isDifference && item.personalScore != null
+                              ? `Tuo voto: ${formatScore(item.personalScore)}`
+                              : null,
+                            isDifference && item.externalScore != null
+                              ? `Esterno: ${formatScore(item.externalScore)}`
                               : null,
                             isExternal && item.personalScore != null
                               ? `Il tuo voto: ${formatScore(item.personalScore)}`
@@ -718,10 +879,16 @@ export default function RankingsPage() {
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="text-2xl font-semibold tabular-nums text-accent-strong">
-                          {formatScore(score)}
+                          {isDifference ? formatSigned(score) : formatScore(score)}
                         </p>
                         <p className="text-xs text-muted">
-                          {isExternal ? "Voto esterno" : isCriterion ? "Voto criterio" : "Voto personale"}
+                          {isDifference
+                            ? "Differenza"
+                            : isExternalLike
+                              ? "Voto esterno"
+                              : isCriterion
+                                ? "Voto criterio"
+                                : "Voto personale"}
                         </p>
                       </div>
                     </div>

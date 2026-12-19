@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import BigIntegerField, CharField, Exists, F, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce
 
 from apps.catalog.models import Anime, AnimeTitle, ExternalRating, Genre
+from apps.catalog.normalization import normalize_title
 from apps.library.models import UserAnime
 from apps.library.services import tenths_to_score
 from apps.ratings.models import RatingCriterion
@@ -99,6 +101,10 @@ def filters_fingerprint(
     tag_ids: tuple[int, ...] = (),
     tag_mode: str = "all",
     spoiler_tags: str = "include",
+    difference_sign: str = "all",
+    min_external_score: float | None = None,
+    max_popularity: float | None = None,
+    min_vote_count: int | None = None,
 ) -> str:
     return "|".join(
         [
@@ -115,6 +121,10 @@ def filters_fingerprint(
             f"tags={','.join(map(str, tag_ids))}",
             f"tagMode={tag_mode}",
             f"spoilerTags={spoiler_tags}",
+            f"differenceSign={difference_sign}",
+            f"minExternalScore={min_external_score if min_external_score is not None else ''}",
+            f"maxPopularity={max_popularity if max_popularity is not None else ''}",
+            f"minVoteCount={min_vote_count if min_vote_count is not None else ''}",
         ]
     )
 
@@ -171,6 +181,339 @@ def _serialize_base(anime: Anime) -> dict:
         "format": anime.format,
         "start_date": anime.start_date,
     }
+
+
+def _display_title_key(anime: Anime) -> str:
+    titles = [title for title in anime.titles.all() if title.kind == AnimeTitle.Kind.DISPLAY]
+    if titles:
+        first = min(titles, key=lambda row: row.id)
+        return first.normalized_title
+    return normalize_title(anime.title_display)
+
+
+def _external_snapshot(anime: Anime, *, provider: str | None):
+    refs = sorted(anime.external_refs.all(), key=lambda row: row.id)
+    for ref in refs:
+        if provider and ref.provider != provider:
+            continue
+        try:
+            rating = ref.rating
+        except (ObjectDoesNotExist, AttributeError):
+            continue
+        if rating.normalized_score is not None:
+            return ref, rating
+    return None, None
+
+
+def get_difference_ranking(
+    user,
+    *,
+    genres: tuple[str, ...] = (),
+    genre_mode: str = "all",
+    status: str | None = None,
+    favorite: bool | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    anime_format: str | None = None,
+    provider: str | None = None,
+    difference_sign: str = "all",
+    tag_ids: tuple[int, ...] = (),
+    tag_mode: str = "all",
+    spoiler_tags: str = "include",
+    limit: int = 20,
+    after: dict | None = None,
+) -> RankingResult:
+    """Ranking per differenza voto personale − voto esterno (v0.3).
+
+    Universo: titoli della propria libreria con voto personale e uno snapshot
+    esterno disponibile (per il provider scelto, se indicato). I titoli senza
+    una delle due valutazioni sono esclusi, mai trattati come 0.
+    """
+    validate_common(
+        genres=genres,
+        genre_mode=genre_mode,
+        year_from=year_from,
+        year_to=year_to,
+        limit=limit,
+    )
+    _validate_tag_args(user, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags)
+    sign_aliases = {"positive": "above", "negative": "below"}
+    difference_sign = sign_aliases.get(difference_sign, difference_sign)
+    if difference_sign not in ("all", "above", "below", "equal"):
+        raise RankingValidationError(
+            "differenceSign deve essere all, above, below oppure equal."
+        )
+    if status is not None and status not in UserAnime.Status.values:
+        raise RankingValidationError("Stato personale non valido.")
+    if anime_format is not None and anime_format not in Anime.Format.values:
+        raise RankingValidationError("Formato non valido.")
+
+    base = (
+        UserAnime.objects.filter(user=user, score_tenths__isnull=False)
+        .select_related("anime")
+        .prefetch_related("anime__titles", "anime__external_refs__rating")
+    )
+    base = _apply_common_filters(
+        base,
+        anime_path="anime",
+        genres=genres,
+        genre_mode=genre_mode,
+        year_from=year_from,
+        year_to=year_to,
+        anime_format=anime_format,
+    )
+    if status is not None:
+        base = base.filter(status=status)
+    if favorite is not None:
+        base = base.filter(favorite=favorite)
+    base = apply_entry_tag_filters(
+        base, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags
+    )
+
+    candidates: list[dict] = []
+    for entry in base:
+        ref, rating = _external_snapshot(entry.anime, provider=provider)
+        if ref is None or rating is None:
+            continue
+        personal = Decimal(entry.score_tenths) / Decimal("10")
+        external = Decimal(rating.normalized_score)
+        difference = (personal - external).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        if difference_sign == "above" and difference <= 0:
+            continue
+        if difference_sign == "below" and difference >= 0:
+            continue
+        if difference_sign == "equal" and difference != 0:
+            continue
+        candidates.append(
+            {
+                "entry": entry,
+                "ref": ref,
+                "rating": rating,
+                "personal": personal,
+                "external": external,
+                "difference": difference,
+                "title_key": _display_title_key(entry.anime),
+            }
+        )
+    candidates.sort(
+        key=lambda row: (-row["difference"], row["title_key"], row["entry"].anime_id)
+    )
+    total = len(candidates)
+    offset = int(after["offset"]) if after else 0
+    if after:
+        cursor_difference = Decimal(str(after["difference"]))
+        cursor_title = str(after["title_key"])
+        cursor_id = int(after["anime_id"])
+        candidates = [
+            row
+            for row in candidates
+            if (
+                row["difference"] < cursor_difference
+                or (
+                    row["difference"] == cursor_difference
+                    and (
+                        row["title_key"] > cursor_title
+                        or (
+                            row["title_key"] == cursor_title
+                            and row["entry"].anime_id > cursor_id
+                        )
+                    )
+                )
+            )
+        ]
+    rows = candidates[: limit + 1]
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    items: list[dict] = []
+    for index, row in enumerate(rows):
+        entry = row["entry"]
+        item = _serialize_base(entry.anime)
+        item.update(
+            {
+                "rank": offset + index + 1,
+                "personal_score": float(row["personal"]),
+                "external_score": float(row["external"]),
+                "external_provider": row["ref"].provider,
+                "external_vote_count": row["rating"].vote_count,
+                "external_popularity": (
+                    float(row["rating"].popularity)
+                    if row["rating"].popularity is not None
+                    else None
+                ),
+                "difference": float(row["difference"]),
+            }
+        )
+        items.append(item)
+    next_payload = None
+    if has_more and rows:
+        last = rows[-1]
+        next_payload = {
+            "difference": str(last["difference"]),
+            "title_key": last["title_key"],
+            "anime_id": last["entry"].anime_id,
+            "offset": offset + len(rows),
+        }
+    return RankingResult(
+        items=items,
+        total=total,
+        scope=(
+            f"community-difference:provider={provider}"
+            if provider
+            else "community-difference:local-catalog"
+        ),
+        next_payload=next_payload,
+    )
+
+
+def get_hidden_gems_ranking(
+    user,
+    *,
+    genres: tuple[str, ...] = (),
+    genre_mode: str = "all",
+    status: str | None = None,
+    favorite: bool | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    anime_format: str | None = None,
+    provider: str | None = None,
+    min_external_score: Decimal = Decimal("8.0"),
+    max_popularity: Decimal = Decimal("5000"),
+    min_vote_count: int = 100,
+    tag_ids: tuple[int, ...] = (),
+    tag_mode: str = "all",
+    spoiler_tags: str = "include",
+    limit: int = 20,
+    after: dict | None = None,
+) -> RankingResult:
+    """Hidden gems: voto esterno alto, popolarità bassa e basi statistiche minime."""
+    validate_common(
+        genres=genres,
+        genre_mode=genre_mode,
+        year_from=year_from,
+        year_to=year_to,
+        limit=limit,
+    )
+    _validate_tag_args(user, tag_ids=tag_ids, tag_mode=tag_mode, spoiler_tags=spoiler_tags)
+    if status is not None and status not in UserAnime.Status.values:
+        raise RankingValidationError("Stato personale non valido.")
+    if anime_format is not None and anime_format not in Anime.Format.values:
+        raise RankingValidationError("Formato non valido.")
+
+    base = (
+        ExternalRating.objects.filter(
+            normalized_score__isnull=False,
+            normalized_score__gte=min_external_score,
+            vote_count__isnull=False,
+            vote_count__gte=min_vote_count,
+            popularity__isnull=False,
+            popularity__lte=max_popularity,
+        )
+        .annotate(
+            title_key=_normalized_title_annotation(
+                outer_ref="ref__anime_id", fallback_field="ref__anime__title_display"
+            ),
+            vote_key=Coalesce("vote_count", Value(-1), output_field=BigIntegerField()),
+        )
+        .select_related("ref", "ref__anime")
+    )
+    if provider:
+        base = base.filter(ref__provider=provider)
+    base = _apply_common_filters(
+        base,
+        anime_path="ref__anime",
+        genres=genres,
+        genre_mode=genre_mode,
+        year_from=year_from,
+        year_to=year_to,
+        anime_format=anime_format,
+    )
+    if status is not None or favorite is not None or tag_ids or spoiler_tags != "include":
+        entry_qs = UserAnime.objects.filter(user=user, anime_id=OuterRef("ref__anime_id"))
+        if status is not None:
+            entry_qs = entry_qs.filter(status=status)
+        if favorite is not None:
+            entry_qs = entry_qs.filter(favorite=favorite)
+        if tag_ids:
+            if tag_mode == "all":
+                for tag_id in tag_ids:
+                    entry_qs = entry_qs.filter(tags__personal_tag_id=tag_id)
+            else:
+                entry_qs = entry_qs.filter(tags__personal_tag_id__in=tag_ids)
+        if spoiler_tags == "exclude":
+            entry_qs = entry_qs.exclude(tags__personal_tag__spoiler=True)
+        elif spoiler_tags == "only":
+            entry_qs = entry_qs.filter(tags__personal_tag__spoiler=True)
+        base = base.filter(Exists(entry_qs))
+
+    total = base.count()
+    queryset = base.order_by("-normalized_score", "-vote_key", "title_key", "ref__anime_id")
+    offset = 0
+    if after:
+        offset = int(after["offset"])
+        score = Decimal(str(after["normalized_score"]))
+        vote_key = int(after["vote_key"])
+        title_key = str(after["title_key"])
+        anime_id = int(after["anime_id"])
+        queryset = queryset.filter(
+            Q(normalized_score__lt=score)
+            | Q(normalized_score=score, vote_key__lt=vote_key)
+            | Q(normalized_score=score, vote_key=vote_key, title_key__gt=title_key)
+            | Q(
+                normalized_score=score,
+                vote_key=vote_key,
+                title_key=title_key,
+                ref__anime_id__gt=anime_id,
+            )
+        )
+    rows = list(queryset[: limit + 1])
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    items: list[dict] = []
+    for index, rating_row in enumerate(rows):
+        anime = rating_row.ref.anime
+        item = _serialize_base(anime)
+        item.update(
+            {
+                "rank": offset + index + 1,
+                "personal_score": None,
+                "external_score": float(rating_row.normalized_score),
+                "external_provider": rating_row.ref.provider,
+                "external_vote_count": rating_row.vote_count,
+                "external_popularity": (
+                    float(rating_row.popularity)
+                    if rating_row.popularity is not None
+                    else None
+                ),
+            }
+        )
+        items.append(item)
+    next_payload = None
+    if has_more and rows:
+        last = rows[-1]
+        next_payload = {
+            "normalized_score": str(last.normalized_score),
+            "vote_key": last.vote_key,
+            "title_key": last.title_key or "",
+            "anime_id": last.ref.anime_id,
+            "offset": offset + len(rows),
+        }
+    scope = (
+        f"hidden-gems:provider={provider}"
+        if provider
+        else "hidden-gems:local-catalog"
+    )
+    scope += (
+        f":minScore={min_external_score},maxPopularity={max_popularity},"
+        f"minVotes={min_vote_count}"
+    )
+    return RankingResult(
+        items=items,
+        total=total,
+        scope=scope,
+        next_payload=next_payload,
+    )
 
 
 def get_personal_ranking(

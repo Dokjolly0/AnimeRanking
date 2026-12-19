@@ -1386,6 +1386,10 @@ export interface components {
             criterionKey?: string | null;
             /** Criterionscore */
             criterionScore?: number | null;
+            /** Difference */
+            difference?: number | null;
+            /** Externalpopularity */
+            externalPopularity?: number | null;
             /** Externalprovider */
             externalProvider?: string | null;
             /** Externalscore */
@@ -2657,6 +2661,10 @@ export interface operations {
                 format?: components["schemas"]["Format"] | null;
                 provider?: string | null;
                 criterion?: string | null;
+                differenceSign?: string;
+                minExternalScore?: number | null;
+                maxPopularity?: number | null;
+                minVoteCount?: number | null;
                 tags?: string | null;
                 tagMode?: string;
                 spoilerTags?: string;

@@ -2,7 +2,7 @@
 
 Anime tracker personale con ranking flessibili — web app self-hosted.
 
-> Stato: **v0.1 (Tracker personale)** implementata secondo [`plan.md`](plan.md) v1.2, con una riserva esplicita: il **gate del provider esterno è ancora aperto** (ADR-0006), quindi ricerca/ranking/voti esterni funzionano solo su catalogo manuale e snapshot locali, non da una fonte esterna autorizzata. Dettagli in [Stato v0.1 e limiti noti](#stato-v01-e-limiti-noti).
+> Stato: implementate **v0.1 (Tracker personale)**, **v0.2 (Valutazioni avanzate: criteri secondari, tag personali/spoiler, recensioni)** e **v0.3 (Collezioni manuali/dinamiche, statistiche avanzate, import/export CSV, cicli rewatch, ranking differenza/hidden gems)** secondo [`plan.md`](plan.md) v1.2, con una riserva esplicita: il **gate del provider esterno è ancora aperto** (ADR-0006), quindi ricerca/ranking/voti esterni funzionano solo su catalogo manuale e snapshot locali, non da una fonte esterna autorizzata. Dettagli e limiti in [Stato del progetto e limiti noti](#stato-del-progetto-e-limiti-noti).
 
 ## Stack
 
@@ -49,6 +49,7 @@ anime-rank/
 - [`docs/development/advanced-stats.md`](docs/development/advanced-stats.md) — statistiche avanzate, eventi di attività, confronto community e pagina `/stats` (v0.3)
 - [`docs/development/import-export.md`](docs/development/import-export.md) — export CSV con neutralizzazione formule e import JSON/CSV in anteprima/conferma (v0.3)
 - [`docs/development/watch-cycles.md`](docs/development/watch-cycles.md) — cicli di visione e rewatch con storico, statistiche aggregate ed export/import (v0.3)
+- [`docs/development/rankings-community-sources.md`](docs/development/rankings-community-sources.md) — ranking differenza community e hidden gems con soglie esplicite, scope e filtri (v0.3)
 - [`docs/operations/backup.md`](docs/operations/backup.md) — backup PostgreSQL cifrato, gestione chiave, restore-check su database isolato
 - [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) — manutenzione, troubleshooting e recovery
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend
@@ -107,9 +108,12 @@ Lo stack espone solo Caddy (80/443), esegue migrazioni e `collectstatic` all'avv
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-## Stato v0.1 e limiti noti
+## Stato del progetto e limiti noti
 
-**Implementato e verificato:** login/logout/MFA TOTP con `django-allauth` + protezione Django Admin, ruoli nativi Django e ultimo Super Admin protetto, catalogo manuale con ricerca/cursore firmato/quick-add proprietario, tracker personale con progresso atomico idempotente e versione ottimistica, ranking personale ed esterno su snapshot con filtri AND/OR e scope, dashboard/statistiche, export JSON, rate limiting su PostgreSQL, backup/restore cifrato, CI GitHub Actions, suite Playwright con axe e mobile 360 px.
+**Implementato e verificato:**
+- **v0.1:** login/logout/MFA TOTP con `django-allauth` + protezione Django Admin, ruoli nativi Django e ultimo Super Admin protetto, catalogo manuale con ricerca/cursore firmato/quick-add proprietario, tracker personale con progresso atomico idempotente e versione ottimistica, ranking personale ed esterno su snapshot con filtri AND/OR e scope, dashboard/statistiche di base, export JSON, rate limiting su PostgreSQL, backup/restore cifrato, CI GitHub Actions, suite Playwright con axe e mobile 360 px.
+- **v0.2:** valutazioni secondarie per criterio con media e ranking per criterio, tag personali privati con flag spoiler e filtri AND/OR/spoiler in libreria e ranking, recensioni separate dalle note con spoiler e visibilità (non ancora condivise).
+- **v0.3:** collezioni personali (ranking manuali con riordino transazionale/versione e filtri dinamici salvati), statistiche avanzate timezone-aware (attività mensile da eventi reali, confronto community, generi qualificati, tempi di completamento), export CSV con neutralizzazione formule e import JSON/CSV in anteprima/conferma con strategie conflitti, cicli di visione/rewatch con storico, ranking differenza community e hidden gems con soglie esplicite.
 
 **Aperto / da completare:**
 
