@@ -22,7 +22,9 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
+  // Il backend E2E viene seminato una sola volta per webServer: un retry
+  // ripartirebbe su dati già modificati dal tentativo precedente.
+  retries: 0,
   timeout: 120_000,
   expect: { timeout: 15_000 },
   reporter: [

@@ -51,7 +51,8 @@ Con `@axe-core/playwright` (tag `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wca
 
 ## Configurazione e artefatti
 
-- `frontend/playwright.config.ts`: `workers: 1` (DB condiviso), `fullyParallel: false`, timeout test 120s, expect 15s, `baseURL http://localhost:3000`, trace/screenshot/video solo su failure, reporter `list` + HTML in `frontend/playwright-report/` (ignorata da git), artefatti in `frontend/test-results/` (ignorata da git).
+- `frontend/playwright.config.ts`: `workers: 1` (DB condiviso), `fullyParallel: false`, `retries: 0`, timeout test 120s, expect 15s, `baseURL http://localhost:3000`, trace/screenshot/video solo su failure, reporter `list` + HTML in `frontend/playwright-report/` (ignorata da git), artefatti in `frontend/test-results/` (ignorata da git).
+- **Stabilità CI:** i retry sono disabilitati perché il backend E2E viene seminato una sola volta per `webServer`: un secondo tentativo ripartirebbe su dati già modificati dal primo (falso fallimento). Il codice TOTP viene generato solo dopo l'inizio di una nuova finestra di 30 s se mancano meno di 6 s alla scadenza (`freshTotp`), evitando il fallimento casuale al cambio finestra durante l'attivazione MFA o il login; la prima esecuzione CI aveva fallito proprio su questo caso (poi aggravato dal retry sul DB già popolato).
 - I test usano il client con CSRF reale del browser (cookie same-origin via rewrite Next), non mock: esercitano autenticazione, MFA, persistenza SQLite, transazioni/versionamento, ranking e download export.
 
 ## Risultato verificato

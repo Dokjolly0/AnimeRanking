@@ -33,6 +33,17 @@ function generateTotp(secret: string): string {
   return value.toString().padStart(6, "0");
 }
 
+async function freshTotp(secret: string): Promise<string> {
+  // Evita di generare un codice a ridosso del cambio finestra (30 s): in CI
+  // il click potrebbe avvenire nella finestra successiva e fallire a caso.
+  const windowMs = 30_000;
+  const remaining = windowMs - (Date.now() % windowMs);
+  if (remaining < 6_000) {
+    await new Promise((resolve) => setTimeout(resolve, remaining + 300));
+  }
+  return generateTotp(secret);
+}
+
 async function login(page: Page, credentials: { username: string; password: string }) {
   await page.goto("/login");
   await page.getByLabel("Username").fill(credentials.username);
@@ -231,7 +242,7 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
   await expect(page.getByText("Apri nell'app TOTP (otpauth://)")).toBeVisible();
   const secret = (await page.locator('section[aria-labelledby="titolo-sicurezza"] code').textContent())?.trim();
   expect(secret, "Segreto TOTP non trovato nella pagina Impostazioni").toBeTruthy();
-  const totpCode = generateTotp(secret as string);
+  const totpCode = await freshTotp(secret as string);
   await page.getByLabel("2. Conferma con il codice a 6 cifre").fill(totpCode);
   await page.getByRole("button", { name: "Attiva MFA" }).click();
   await expect(page.getByText("MFA attiva su questo account.")).toBeVisible();
@@ -310,7 +321,7 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
   await page.getByLabel("Password").fill(OWNER.password);
   await page.getByRole("button", { name: "Accedi" }).click();
   await expect(page.getByRole("heading", { name: "Verifica in due passaggi" })).toBeVisible();
-  await page.getByLabel("Codice di verifica").fill(generateTotp(secret as string));
+  await page.getByLabel("Codice di verifica").fill(await freshTotp(secret as string));
   await page.getByRole("button", { name: "Verifica e accedi" }).click();
   // Il parametro next=/library della rotta protetta viene rispettato dopo il login MFA.
   await expect(page).toHaveURL("http://localhost:3000/library");
