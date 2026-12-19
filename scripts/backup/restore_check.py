@@ -83,14 +83,14 @@ def _run_psql_int(psql_bin: str, env: dict[str, str], sql: str) -> int:
 
 def run_checks(psql_bin: str, env: dict[str, str]) -> tuple[list[dict], dict]:
     count_queries = {
-        "users": "SELECT count(*) FROM users;",
+        "users": "SELECT count(*) FROM accounts_user;",
         "anime": "SELECT count(*) FROM anime;",
         "user_anime": "SELECT count(*) FROM user_anime;",
         "anime_titles": "SELECT count(*) FROM anime_titles;",
     }
     integrity_queries = {
         "user_anime_orphan_user": (
-            "SELECT count(*) FROM user_anime ua LEFT JOIN users u ON u.id = ua.user_id "
+            "SELECT count(*) FROM user_anime ua LEFT JOIN accounts_user u ON u.id = ua.user_id "
             "WHERE u.id IS NULL;"
         ),
         "user_anime_orphan_anime": (

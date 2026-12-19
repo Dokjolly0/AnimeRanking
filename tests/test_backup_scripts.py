@@ -181,7 +181,7 @@ class RestoreCheckTests(unittest.TestCase):
     @staticmethod
     def _psql_stdout(sql: str) -> str:
         mapping = {
-            "SELECT count(*) FROM users;": "2",
+            "SELECT count(*) FROM accounts_user;": "2",
             "SELECT count(*) FROM anime;": "3",
             "SELECT count(*) FROM user_anime;": "4",
             "SELECT count(*) FROM anime_titles;": "5",
@@ -243,7 +243,7 @@ class RestoreCheckTests(unittest.TestCase):
         def fake_run(cmd, **kwargs):
             if cmd[0].endswith("psql"):
                 sql = cmd[-1]
-                if "orphan" in sql or "LEFT JOIN users" in sql:
+                if "LEFT JOIN accounts_user" in sql:
                     return fake_completed("1")
                 return fake_completed(self._psql_stdout(sql))
             return fake_completed()
