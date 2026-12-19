@@ -7,9 +7,9 @@ Workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). Si attiv
 | Job | Runner | Cosa esegue |
 | --- | --- | --- |
 | `repository-tests` | `ubuntu-latest` | `python -m unittest discover -s tests -p "test_*.py"` (documentazione/ADR, deployment statico, script backup/restore mockati). |
-| `backend` | `ubuntu-latest` + servizio `postgres:17-alpine` | Ruff, `manage.py check` e `makemigrations --check --dry-run` (settings `local`), poi l'intera suite pytest con `--ds=config.settings.test_postgres` sul PostgreSQL reale del servizio (inclusi i test di concorrenza e il drift OpenAPI). |
+| `backend` | `ubuntu-latest` + servizio `postgres:17-alpine` | Ruff, `manage.py check` e `makemigrations --check --dry-run` (settings `local`), `manage.py check --deploy` con variabili di produzione segnaposto, poi l'intera suite pytest con `--ds=config.settings.test_postgres` sul PostgreSQL reale del servizio (inclusi i test di concorrenza e il drift OpenAPI). |
 | `frontend` | `ubuntu-latest` | `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm check:api`, `pnpm build` (Node 24, pnpm 10.28.0). |
-| `e2e` | `ubuntu-latest` (dopo `backend` e `frontend`) | Installa le dipendenze backend e frontend, `pnpm exec playwright install --with-deps chromium`, `pnpm test:e2e` (avvia da solo Django E2E su SQLite e Next dev); su fallimento carica `playwright-report` e `test-results`. |
+| `e2e` | `ubuntu-latest` (dopo `backend` e `frontend`) | Installa le dipendenze backend e frontend, `pnpm exec playwright install --with-deps chromium`, `pnpm test:e2e` (avvia da solo Django E2E su SQLite e Next dev; include axe-core e navigazione da tastiera); su fallimento carica `playwright-report` e `test-results`. |
 | `docker` | `ubuntu-latest` | `docker build` di `backend/` e `frontend/` e `docker compose config --quiet` con variabili segnaposto. |
 
 ## Test backend su PostgreSQL reale

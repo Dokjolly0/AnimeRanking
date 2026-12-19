@@ -65,6 +65,14 @@ jobs:
         run: |
           python manage.py check
           python manage.py makemigrations --check --dry-run
+      - name: Django deploy check (settings di produzione)
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          DJANGO_SECRET_KEY: ci-deploy-check-secret-key-abcdefghijklmnopqrstuvwxyz-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ
+          DJANGO_ALLOWED_HOSTS: animerank.example.test,localhost,127.0.0.1
+          APP_BASE_URL: https://animerank.example.test
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: python manage.py check --deploy
       - name: Pytest su PostgreSQL reale (unit, integrazione, concorrenza, drift OpenAPI)
         env:
           DJANGO_SETTINGS_MODULE: config.settings.test_postgres

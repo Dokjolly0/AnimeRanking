@@ -45,6 +45,10 @@ Il DB E2E è ricreato a ogni esecuzione; nessun dato reale o segreto di produzio
 
 Login `e2e_viewer`; verifica che il pulsante "Aggiungi anime mancante" **non** esista in Esplora; navigazione Dashboard → Esplora (con ricerca) → Le mie liste (stato vuoto) → Ranking → Impostazioni; su ogni schermata verifica `document.documentElement.scrollWidth - window.innerWidth <= 1` (nessun overflow orizzontale a 360 px) e che il nome utente del profilo sia visibile in Impostazioni (dopo il fix `min-w-0` sui grid item e `max-w-full` sul segreto TOTP). Questo test ha già rilevato e fatto correggere un overflow di 27 px in Impostazioni su mobile.
 
+### Test 3 — accessibilità (`e2e/accessibility.spec.ts`)
+
+Con `@axe-core/playwright` (tag `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) analizza con axe le schermate **login, Dashboard, Esplora (vuota e con risultati), dettaglio anime, Le mie liste, Ranking, Impostazioni** e richiede **zero violazioni**. Verifica inoltre la **navigazione da tastiera**: dopo il login, con `Tab` il focus attraversa i primi elementi interattivi (incluso il link `AnimeRank`), ognuno con outline/box-shadow di focus visibile. Il portal del dev tools di Next in sviluppo (`nextjs-portal`) viene ignorato nel conteggio del focus.
+
 ## Configurazione e artefatti
 
 - `frontend/playwright.config.ts`: `workers: 1` (DB condiviso), `fullyParallel: false`, timeout test 120s, expect 15s, `baseURL http://localhost:3000`, trace/screenshot/video solo su failure, reporter `list` + HTML in `frontend/playwright-report/` (ignorata da git), artefatti in `frontend/test-results/` (ignorata da git).
@@ -53,11 +57,19 @@ Login `e2e_viewer`; verifica che il pulsante "Aggiungi anime mancante" **non** e
 ## Risultato verificato
 
 ```
-Running 2 tests using 1 worker
-ok 1 ... flusso completo owner ... (Desktop Chrome)
-ok 2 ... utente ordinario e layout mobile 360px ...
-2 passed
+Running 3 tests using 1 worker
+ok 1 ... schermate principali senza violazioni axe e navigazione da tastiera con focus visibile
+ok 2 ... flusso completo owner ... (Desktop Chrome)
+ok 3 ... utente ordinario e layout mobile 360px ...
+3 passed
 ```
+
+## Accessibilità verificata
+
+- Axe (WCAG 2.0/2.1/2.2 A+AA): nessuna violazione sulle schermate principali elencate nel Test 3.
+- Focus da tastiera visibile su link di navigazione, logo e controlli (outline `accent-strong` via `focus-visible`).
+- Layout mobile 360 px senza overflow orizzontale (Test 2); il test E2E aveva già fatto correggere un overflow di 27 px in Impostazioni.
+- Limiti: non sono eseguiti test automatici di contrasto con strumenti diversi da axe, ridimensionamento al 200% o screen reader reali; il focus trap dei dialoghi non è applicabile perché non sono presenti modali (la conferma logout-all è inline).
 
 ## Limiti e note
 
