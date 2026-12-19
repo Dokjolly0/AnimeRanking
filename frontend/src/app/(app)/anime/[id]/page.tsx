@@ -13,6 +13,8 @@ type TrackingOut = components["schemas"]["TrackingOut"];
 type LibraryUpdateRequest = components["schemas"]["LibraryUpdateRequest"];
 type SecondaryRatingsOut = components["schemas"]["SecondaryRatingsOut"];
 type TagOut = components["schemas"]["TagOut"];
+type ReviewOut = components["schemas"]["ReviewOut"];
+type ReviewVisibility = "PRIVATE" | "FRIENDS" | "PUBLIC";
 type AnimeStatus = components["schemas"]["Status"];
 type Priority = components["schemas"]["Priority"];
 
@@ -87,6 +89,10 @@ export default function AnimeDetailPage() {
   const [newTagName, setNewTagName] = useState("");
   const [newTagColor, setNewTagColor] = useState("");
   const [newTagSpoiler, setNewTagSpoiler] = useState(false);
+  const [review, setReview] = useState<ReviewOut | null>(null);
+  const [reviewBody, setReviewBody] = useState("");
+  const [reviewSpoiler, setReviewSpoiler] = useState(false);
+  const [reviewVisibility, setReviewVisibility] = useState<ReviewVisibility>("PRIVATE");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -115,6 +121,13 @@ export default function AnimeDetailPage() {
     setEntry(next);
     applyDrafts(next);
     setConfirmDelete(false);
+  }
+
+  function applyReview(next: ReviewOut | null) {
+    setReview(next);
+    setReviewBody(next?.body ?? "");
+    setReviewSpoiler(next?.spoiler ?? false);
+    setReviewVisibility((next?.visibility as ReviewVisibility) ?? "PRIVATE");
   }
 
   function applySecondary(next: SecondaryRatingsOut | null) {
@@ -147,9 +160,19 @@ export default function AnimeDetailPage() {
       }),
       api.GET("/api/v1/tags"),
       api.GET("/api/v1/library/{anime_id}/tags", { params: { path: { anime_id: animeId } } }),
+      api.GET("/api/v1/library/{anime_id}/review", { params: { path: { anime_id: animeId } } }),
     ])
-      .then(([animeResult, libraryResult, secondaryResult, tagsResult, entryTagsResult]) => {
+      .then(
+        ([
+          animeResult,
+          libraryResult,
+          secondaryResult,
+          tagsResult,
+          entryTagsResult,
+          reviewResult,
+        ]) => {
         if (!active) return;
+        applyReview(reviewResult.response.status === 200 && reviewResult.data ? reviewResult.data : null);
         if (tagsResult.response.status === 200 && tagsResult.data) {
           setAllTags(tagsResult.data);
         }
@@ -341,6 +364,8 @@ export default function AnimeDetailPage() {
       if (response.status === 204 || response.status === 404) {
         applyEntry(null);
         applySecondary(null);
+        applyReview(null);
+        setEntryTagIds([]);
         setConfirmDelete(false);
         setNotice("Rimosso dalla libreria.");
         return;
@@ -432,6 +457,61 @@ export default function AnimeDetailPage() {
         return;
       }
       setActionError("Impossibile eliminare il tag.");
+    } catch {
+      setActionError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveReview() {
+    if (!reviewBody.trim()) {
+      setActionError("Il testo della recensione è obbligatorio.");
+      return;
+    }
+    setSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const { data, response, error } = await api.PUT("/api/v1/library/{anime_id}/review", {
+        params: { path: { anime_id: animeId } },
+        body: {
+          body: reviewBody,
+          spoiler: reviewSpoiler,
+          visibility: reviewVisibility,
+        },
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if (response.status === 200 && data) {
+        applyReview(data);
+        setNotice("Recensione salvata.");
+        return;
+      }
+      setActionError(mapFailure(response.status, error, "Impossibile salvare la recensione."));
+    } catch {
+      setActionError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteReview() {
+    setSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const { response } = await api.DELETE("/api/v1/library/{anime_id}/review", {
+        params: { path: { anime_id: animeId } },
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if (response.status === 204 || response.status === 404) {
+        applyReview(null);
+        setNotice("Recensione eliminata.");
+        return;
+      }
+      setActionError("Impossibile eliminare la recensione.");
     } catch {
       setActionError("Impossibile contattare il server. Riprova.");
     } finally {
@@ -837,6 +917,83 @@ export default function AnimeDetailPage() {
                     disabled={saving}
                   >
                     Salva nota
+                  </Button>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-background/40 p-4">
+                <label htmlFor="review-body" className={labelClass}>
+                  Recensione
+                </label>
+                <p className="mb-2 text-sm text-muted">
+                  Testo separato dalla nota privata. La visibilità selezionata sarà applicata con profili e amicizie; di default resta privata.
+                </p>
+                <textarea
+                  id="review-body"
+                  rows={5}
+                  maxLength={10000}
+                  value={reviewBody}
+                  onChange={(event) => setReviewBody(event.target.value)}
+                  className={inputClass}
+                  placeholder="La tua recensione, modificabile nel tempo…"
+                />
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className="inline-flex min-h-10 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={reviewSpoiler}
+                      onChange={(event) => setReviewSpoiler(event.target.checked)}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                    Contiene spoiler
+                  </label>
+                  <div>
+                    <label htmlFor="review-visibility" className={labelClass}>
+                      Visibilità recensione
+                    </label>
+                    <select
+                      id="review-visibility"
+                      value={reviewVisibility}
+                      onChange={(event) =>
+                        setReviewVisibility(event.target.value as ReviewVisibility)
+                      }
+                      className={inputClass}
+                    >
+                      <option value="PRIVATE">Privata</option>
+                      <option value="FRIENDS">Amici</option>
+                      <option value="PUBLIC">Pubblica</option>
+                    </select>
+                  </div>
+                </div>
+                {review ? (
+                  <p className="mt-2 text-xs text-muted">
+                    Recensione salvata{review.spoiler ? " · contiene spoiler" : ""} · visibilità{" "}
+                    {review.visibility === "PRIVATE"
+                      ? "privata"
+                      : review.visibility === "FRIENDS"
+                        ? "amici"
+                        : "pubblica"}
+                    .
+                  </p>
+                ) : null}
+                <div className="mt-3 flex flex-wrap justify-end gap-2">
+                  {review ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void handleDeleteReview()}
+                      disabled={saving}
+                    >
+                      Elimina recensione
+                    </Button>
+                  ) : null}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleSaveReview()}
+                    disabled={saving}
+                  >
+                    Salva recensione
                   </Button>
                 </div>
               </div>

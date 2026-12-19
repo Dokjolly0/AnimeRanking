@@ -44,6 +44,7 @@ anime-rank/
 - [`docs/development/ci.md`](docs/development/ci.md) — GitHub Actions, test backend su PostgreSQL reale e test di concorrenza
 - [`docs/development/secondary-ratings.md`](docs/development/secondary-ratings.md) — valutazioni secondarie per criterio, media e ranking per criterio (v0.2)
 - [`docs/development/personal-tags.md`](docs/development/personal-tags.md) — tag personali privati, etichetta spoiler e filtri per libreria/ranking (v0.2)
+- [`docs/development/reviews.md`](docs/development/reviews.md) — recensioni separate dalle note, flag spoiler e visibilità (v0.2)
 - [`docs/operations/backup.md`](docs/operations/backup.md) — backup PostgreSQL cifrato, gestione chiave, restore-check su database isolato
 - [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) — manutenzione, troubleshooting e recovery
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend

@@ -109,6 +109,14 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
   await page.getByRole("button", { name: "Salva nota" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Nota salvata." })).toBeVisible();
 
+  // Recensione v0.2 separata dalla nota, con spoiler e visibilità.
+  await page.locator("#review-body").fill("Recensione E2E con spoiler");
+  await page.getByLabel("Contiene spoiler").check();
+  await page.getByLabel("Visibilità recensione").selectOption("FRIENDS");
+  await page.getByRole("button", { name: "Salva recensione" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Recensione salvata." })).toBeVisible();
+  await expect(page.getByText(/Recensione salvata · contiene spoiler · visibilità amici/)).toBeVisible();
+
   await page.getByLabel("Inizio").fill("2026-12-01");
   await page.getByLabel("Fine").fill("2026-12-10");
   await page.getByRole("button", { name: "Salva date" }).click();
@@ -216,6 +224,11 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
     privateNote: "Nota E2E",
     startedOn: "2026-12-01",
     completedOn: "2026-12-10",
+    review: {
+      body: "Recensione E2E con spoiler",
+      spoiler: true,
+      visibility: "FRIENDS",
+    },
   });
 
   await page.getByRole("button", { name: "Esci da tutti i dispositivi" }).click();

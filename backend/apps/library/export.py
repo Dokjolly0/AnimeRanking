@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
 
 from apps.library.models import UserAnime
@@ -24,6 +25,7 @@ def build_user_export(user) -> dict:
             "anime__external_refs",
             "tags__personal_tag",
             "secondary_ratings__criterion",
+            "review",
         )
         .order_by("created_at", "id")
     )
@@ -53,6 +55,21 @@ def build_user_export(user) -> dict:
             }
             for row in sorted(secondary_rows, key=lambda row: row.criterion_id)
         ]
+        try:
+            review = entry.review
+        except ObjectDoesNotExist:
+            review = None
+        exported_review = (
+            {
+                "body": review.body,
+                "spoiler": review.spoiler,
+                "visibility": review.visibility,
+                "createdAt": review.created_at.isoformat(),
+                "updatedAt": review.updated_at.isoformat(),
+            }
+            if review is not None
+            else None
+        )
         exported_entries.append(
             {
                 "animeRef": {
@@ -79,6 +96,7 @@ def build_user_export(user) -> dict:
                 "tags": tags,
                 "secondaryRatings": secondary_ratings,
                 "secondaryRatingsAverage": compute_average(secondary_rows),
+                "review": exported_review,
                 "createdAt": entry.created_at.isoformat(),
                 "updatedAt": entry.updated_at.isoformat(),
             }

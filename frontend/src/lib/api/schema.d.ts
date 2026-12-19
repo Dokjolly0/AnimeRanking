@@ -243,6 +243,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/library/{anime_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Review View */
+        get: operations["api_ratings_get_review_view"];
+        /** Put Review View */
+        put: operations["api_ratings_put_review_view"];
+        post?: never;
+        /** Delete Review View */
+        delete: operations["api_ratings_delete_review_view"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library/{anime_id}/secondary-ratings": {
         parameters: {
             query?: never;
@@ -583,6 +602,7 @@ export interface components {
             privateNote: string;
             /** Progress */
             progress: number;
+            review?: components["schemas"]["ExportReview"] | null;
             /** Score */
             score?: number | null;
             /** Secondaryratings */
@@ -626,6 +646,25 @@ export interface components {
             /** Schemaversion */
             schemaVersion: number;
             user: components["schemas"]["ExportUser"];
+        };
+        /** ExportReview */
+        ExportReview: {
+            /** Body */
+            body: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Spoiler */
+            spoiler: boolean;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Visibility */
+            visibility: string;
         };
         /** ExportSecondaryRating */
         ExportSecondaryRating: {
@@ -888,6 +927,37 @@ export interface components {
          * @enum {string}
          */
         ReleaseStatus: "AIRING" | "FINISHED" | "ANNOUNCED" | "OTHER" | "UNKNOWN";
+        /** ReviewOut */
+        ReviewOut: {
+            /** Body */
+            body: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Spoiler */
+            spoiler: boolean;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Visibility */
+            visibility: string;
+        };
+        /** ReviewUpdateRequest */
+        ReviewUpdateRequest: {
+            /** Body */
+            body: string;
+            /**
+             * Spoiler
+             * @default false
+             */
+            spoiler: boolean;
+            /** @default PRIVATE */
+            visibility: components["schemas"]["Visibility"];
+        };
         /** ScoreBucket */
         ScoreBucket: {
             /** Count */
@@ -1071,6 +1141,11 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * Visibility
+         * @enum {string}
+         */
+        Visibility: "PRIVATE" | "FRIENDS" | "PUBLIC";
     };
     responses: never;
     parameters: never;
@@ -1443,6 +1518,74 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TrackingOut"];
                 };
+            };
+        };
+    };
+    api_ratings_get_review_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+        };
+    };
+    api_ratings_put_review_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+        };
+    };
+    api_ratings_delete_review_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

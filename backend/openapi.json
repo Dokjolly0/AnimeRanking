@@ -586,6 +586,16 @@
             "title": "Progress",
             "type": "integer"
           },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "score": {
             "anyOf": [
               {
@@ -727,6 +737,42 @@
           "entries"
         ],
         "title": "ExportPayload",
+        "type": "object"
+      },
+      "ExportReview": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "spoiler": {
+            "title": "Spoiler",
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "visibility": {
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "spoiler",
+          "visibility",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ExportReview",
         "type": "object"
       },
       "ExportSecondaryRating": {
@@ -1552,6 +1598,69 @@
         "title": "ReleaseStatus",
         "type": "string"
       },
+      "ReviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "spoiler": {
+            "title": "Spoiler",
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "visibility": {
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "spoiler",
+          "visibility",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ReviewOut",
+        "type": "object"
+      },
+      "ReviewUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "spoiler": {
+            "default": false,
+            "title": "Spoiler",
+            "type": "boolean"
+          },
+          "visibility": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Visibility"
+              }
+            ],
+            "default": "PRIVATE"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "ReviewUpdateRequest",
+        "type": "object"
+      },
       "ScoreBucket": {
         "additionalProperties": false,
         "properties": {
@@ -2037,6 +2146,15 @@
         ],
         "title": "TrackingOut",
         "type": "object"
+      },
+      "Visibility": {
+        "enum": [
+          "PRIVATE",
+          "FRIENDS",
+          "PUBLIC"
+        ],
+        "title": "Visibility",
+        "type": "string"
       }
     },
     "securitySchemes": {
@@ -2692,6 +2810,116 @@
         "summary": "Post Progress",
         "tags": [
           "library"
+        ]
+      }
+    },
+    "/api/v1/library/{anime_id}/review": {
+      "delete": {
+        "operationId": "api_ratings_delete_review_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Delete Review View",
+        "tags": [
+          "ratings"
+        ]
+      },
+      "get": {
+        "operationId": "api_ratings_get_review_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Review View",
+        "tags": [
+          "ratings"
+        ]
+      },
+      "put": {
+        "operationId": "api_ratings_put_review_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Put Review View",
+        "tags": [
+          "ratings"
         ]
       }
     },

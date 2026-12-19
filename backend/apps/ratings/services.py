@@ -15,11 +15,12 @@ from django.db import transaction
 
 from apps.library.models import UserAnime
 from apps.library.services import LibraryNotFoundError, score_to_tenths, tenths_to_score
-from apps.ratings.models import RatingCriterion, UserAnimeRating
+from apps.ratings.models import RatingCriterion, Review, UserAnimeRating
 
 ROMANCE_GENRE_SLUG = "romance"
 ROMANCE_CRITERION_KEY = "romance_relationship"
 CRITERION_REQUIRES_ROMANCE = {ROMANCE_CRITERION_KEY}
+REVIEW_BODY_MAX = 10_000
 
 
 class RatingsError(Exception):
@@ -156,3 +157,71 @@ def set_secondary_ratings(
                 defaults={"score_tenths": tenths},
             )
     return serialize_secondary_ratings(user, anime_id)
+
+
+# --- Recensioni (v0.2, plan.md §8.4) ---------------------------------------
+
+
+class ReviewValidationError(RatingsError):
+    """Testo o visibilità della recensione non validi."""
+
+
+class ReviewNotFoundError(RatingsError):
+    """Recensione assente per il record personale."""
+
+
+def serialize_review(review: Review) -> dict:
+    return {
+        "body": review.body,
+        "spoiler": review.spoiler,
+        "visibility": review.visibility,
+        "created_at": review.created_at.isoformat(),
+        "updated_at": review.updated_at.isoformat(),
+    }
+
+
+def _clean_review_body(body: str) -> str:
+    cleaned = (body or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not cleaned:
+        raise ReviewValidationError("Il testo della recensione è obbligatorio.")
+    if len(cleaned) > REVIEW_BODY_MAX:
+        raise ReviewValidationError(
+            f"La recensione è troppo lunga (massimo {REVIEW_BODY_MAX} caratteri)."
+        )
+    return cleaned
+
+
+def get_review(user, anime_id: int) -> Review:
+    entry = _entry_for_update(user, anime_id)
+    review = Review.objects.filter(user_anime=entry).first()
+    if review is None:
+        raise ReviewNotFoundError("Recensione non trovata.")
+    return review
+
+
+@transaction.atomic
+def set_review(
+    user,
+    anime_id: int,
+    *,
+    body: str,
+    spoiler: bool = False,
+    visibility: str = Review.Visibility.PRIVATE,
+) -> Review:
+    entry = _entry_for_update(user, anime_id, lock=True)
+    cleaned = _clean_review_body(body)
+    if visibility not in Review.Visibility.values:
+        raise ReviewValidationError("Visibilità della recensione non valida.")
+    review, _ = Review.objects.update_or_create(
+        user_anime=entry,
+        defaults={"body": cleaned, "spoiler": bool(spoiler), "visibility": visibility},
+    )
+    return review
+
+
+@transaction.atomic
+def delete_review(user, anime_id: int) -> None:
+    entry = _entry_for_update(user, anime_id, lock=True)
+    deleted, _ = Review.objects.filter(user_anime=entry).delete()
+    if not deleted:
+        raise ReviewNotFoundError("Recensione non trovata.")

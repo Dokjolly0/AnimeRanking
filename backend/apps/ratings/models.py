@@ -45,3 +45,30 @@ class UserAnimeRating(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user_anime_id}:{self.criterion_id}={self.score_tenths}"
+
+
+class Review(models.Model):
+    """Recensione separata dalla nota privata (v0.2), con spoiler e visibilità."""
+
+    class Visibility(models.TextChoices):
+        PRIVATE = "PRIVATE", "Privata"
+        FRIENDS = "FRIENDS", "Amici"
+        PUBLIC = "PUBLIC", "Pubblica"
+
+    user_anime = models.OneToOneField(
+        "library.UserAnime", on_delete=models.CASCADE, related_name="review"
+    )
+    body = models.TextField()
+    spoiler = models.BooleanField(default=False)
+    visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "reviews"
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        return f"review:{self.user_anime_id}"

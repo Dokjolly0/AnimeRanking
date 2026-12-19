@@ -50,6 +50,14 @@ class ExportSecondaryRating(APISchema):
     score: float
 
 
+class ExportReview(APISchema):
+    body: str
+    spoiler: bool
+    visibility: str
+    created_at: datetime
+    updated_at: datetime
+
+
 class ExportEntry(APISchema):
     anime_ref: ExportAnimeRef
     title: str
@@ -65,6 +73,7 @@ class ExportEntry(APISchema):
     tags: list[ExportTag] = Field(default_factory=list)
     secondary_ratings: list[ExportSecondaryRating] = Field(default_factory=list)
     secondary_ratings_average: float | None = None
+    review: ExportReview | None = None
     created_at: datetime
     updated_at: datetime
 
