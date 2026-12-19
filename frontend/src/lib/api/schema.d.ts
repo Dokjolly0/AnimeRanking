@@ -132,6 +132,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Blocks View */
+        get: operations["api_social_list_blocks_view"];
+        put?: never;
+        /** Block User View */
+        post: operations["api_social_block_user_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blocks/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unblock User View */
+        delete: operations["api_social_unblock_user_view"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collections": {
         parameters: {
             query?: never;
@@ -249,6 +284,92 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Friends View */
+        get: operations["api_social_list_friends_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/friends/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Friend Requests View */
+        get: operations["api_social_list_friend_requests_view"];
+        put?: never;
+        /** Send Friend Request View */
+        post: operations["api_social_send_friend_request_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/friends/requests/{request_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Friend Request View */
+        post: operations["api_social_accept_friend_request_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/friends/requests/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Friend Request View */
+        post: operations["api_social_reject_friend_request_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/friends/{friendship_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Friendship View */
+        delete: operations["api_social_remove_friendship_view"];
         options?: never;
         head?: never;
         patch?: never;
@@ -581,6 +702,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Privacy View */
+        get: operations["api_social_get_privacy_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Privacy View */
+        patch: operations["api_social_update_privacy_view"];
+        trace?: never;
+    };
     "/api/v1/rankings": {
         parameters: {
             query?: never;
@@ -666,6 +805,40 @@ export interface paths {
         head?: never;
         /** Update Tag View */
         patch: operations["api_tags_update_tag_view"];
+        trace?: never;
+    };
+    "/api/v1/users/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Users View */
+        get: operations["api_social_search_users_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** User Profile View */
+        get: operations["api_social_user_profile_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -766,6 +939,15 @@ export interface components {
             titleDisplay: string;
             /** Titleoriginal */
             titleOriginal: string;
+        };
+        /** BlockOut */
+        BlockOut: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            user: components["schemas"]["UserCardOut"];
         };
         /** CollectionCreateRequest */
         CollectionCreateRequest: {
@@ -1168,6 +1350,48 @@ export interface components {
          * @enum {string}
          */
         Format: "TV" | "MOVIE" | "OVA" | "ONA" | "SPECIAL" | "OTHER" | "UNKNOWN";
+        /** FriendOut */
+        FriendOut: {
+            /** Friendshipid */
+            friendshipId: number;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            user: components["schemas"]["UserCardOut"];
+        };
+        /** FriendRequestOut */
+        FriendRequestOut: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Id */
+            id: number;
+            user: components["schemas"]["UserCardOut"];
+        };
+        /** FriendRequestSentOut */
+        FriendRequestSentOut: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Id */
+            id: number;
+            /** Status */
+            status: string;
+            user: components["schemas"]["UserCardOut"];
+        };
+        /** FriendRequestsOut */
+        FriendRequestsOut: {
+            /** Incoming */
+            incoming: components["schemas"]["FriendRequestOut"][];
+            /** Outgoing */
+            outgoing: components["schemas"]["FriendRequestOut"][];
+        };
         /** GenreOut */
         GenreOut: {
             /** Displayname */
@@ -1519,6 +1743,72 @@ export interface components {
          * @enum {string}
          */
         Priority: "LOW" | "NORMAL" | "HIGH";
+        /** PrivacyOut */
+        PrivacyOut: {
+            /** Aggregatecontribution */
+            aggregateContribution: boolean;
+            /** Listsvisibility */
+            listsVisibility: string;
+            /** Profilesearchable */
+            profileSearchable: boolean;
+            /** Profilevisibility */
+            profileVisibility: string;
+            /** Rankingsvisibility */
+            rankingsVisibility: string;
+            /** Ratingsvisibility */
+            ratingsVisibility: string;
+            /** Reviewsvisibility */
+            reviewsVisibility: string;
+            /** Statsvisibility */
+            statsVisibility: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Watchlistvisibility */
+            watchlistVisibility: string;
+        };
+        /** PrivacyUpdateRequest */
+        PrivacyUpdateRequest: {
+            /** Aggregatecontribution */
+            aggregateContribution?: boolean | null;
+            listsVisibility?: components["schemas"]["Visibility"] | null;
+            /** Profilesearchable */
+            profileSearchable?: boolean | null;
+            profileVisibility?: components["schemas"]["Visibility"] | null;
+            rankingsVisibility?: components["schemas"]["Visibility"] | null;
+            ratingsVisibility?: components["schemas"]["Visibility"] | null;
+            reviewsVisibility?: components["schemas"]["Visibility"] | null;
+            statsVisibility?: components["schemas"]["Visibility"] | null;
+            watchlistVisibility?: components["schemas"]["Visibility"] | null;
+        };
+        /** ProfileOut */
+        ProfileOut: {
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /** Collections */
+            collections?: components["schemas"]["SharedCollectionOut"][] | null;
+            /** Displayname */
+            displayName: string;
+            /** Friendshipid */
+            friendshipId?: number | null;
+            /** Isself */
+            isSelf: boolean;
+            /** Lists */
+            lists?: components["schemas"]["SharedListEntryOut"][] | null;
+            /** Ratings */
+            ratings?: components["schemas"]["SharedRatingOut"][] | null;
+            /** Relation */
+            relation: string;
+            /** Reviews */
+            reviews?: components["schemas"]["SharedReviewOut"][] | null;
+            stats?: components["schemas"]["SharedStatsOut"] | null;
+            /** Username */
+            username: string;
+            /** Watchlist */
+            watchlist?: components["schemas"]["SharedWatchlistEntryOut"][] | null;
+        };
         /** RankingItemOut */
         RankingItemOut: {
             /** Animeid */
@@ -1684,6 +1974,180 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** SharedCollectionItemOut */
+        SharedCollectionItemOut: {
+            /** Animeid */
+            animeId: number;
+            /** Difference */
+            difference?: number | null;
+            /** Externalprovider */
+            externalProvider?: string | null;
+            /** Externalscore */
+            externalScore?: number | null;
+            /** Personalscore */
+            personalScore?: number | null;
+            /** Rank */
+            rank: number;
+            /** Title */
+            title: string;
+        };
+        /** SharedCollectionOut */
+        SharedCollectionOut: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: number;
+            /** Items */
+            items: components["schemas"]["SharedCollectionItemOut"][];
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Scope */
+            scope?: string | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
+        /** SharedCommunityComparisonOut */
+        SharedCommunityComparisonOut: {
+            /** Abovecount */
+            aboveCount: number;
+            /** Averagedifference */
+            averageDifference?: number | null;
+            /** Belowcount */
+            belowCount: number;
+            /** Comparedcount */
+            comparedCount: number;
+            /** Equalcount */
+            equalCount: number;
+        };
+        /** SharedGenreOut */
+        SharedGenreOut: {
+            /** Displayname */
+            displayName: string;
+            /** Slug */
+            slug: string;
+        };
+        /** SharedGenrePrefOut */
+        SharedGenrePrefOut: {
+            /** Averagescore */
+            averageScore: number;
+            genre: components["schemas"]["SharedGenreOut"];
+            /** Ratedcount */
+            ratedCount: number;
+        };
+        /** SharedListEntryOut */
+        SharedListEntryOut: {
+            /** Animeid */
+            animeId: number;
+            /** Completedon */
+            completedOn?: string | null;
+            /** Episodecount */
+            episodeCount?: number | null;
+            /** Progress */
+            progress: number;
+            /** Startedon */
+            startedOn?: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /**
+             * Titleoriginal
+             * @default
+             */
+            titleOriginal: string;
+        };
+        /** SharedMostWatchedOut */
+        SharedMostWatchedOut: {
+            /** Completedcount */
+            completedCount: number;
+            genre: components["schemas"]["SharedGenreOut"];
+        };
+        /** SharedRatingOut */
+        SharedRatingOut: {
+            /** Animeid */
+            animeId: number;
+            /** Score */
+            score: number;
+            /** Title */
+            title: string;
+            /**
+             * Titleoriginal
+             * @default
+             */
+            titleOriginal: string;
+        };
+        /** SharedReviewOut */
+        SharedReviewOut: {
+            /** Animeid */
+            animeId: number;
+            /** Body */
+            body: string;
+            /** Spoiler */
+            spoiler: boolean;
+            /** Title */
+            title: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
+        /** SharedScoreBucketOut */
+        SharedScoreBucketOut: {
+            /** Count */
+            count: number;
+            /** Score */
+            score: number;
+        };
+        /** SharedStatsOut */
+        SharedStatsOut: {
+            /** Averagecompletiondays */
+            averageCompletionDays?: number | null;
+            /** Averagescore */
+            averageScore?: number | null;
+            communityComparison: components["schemas"]["SharedCommunityComparisonOut"];
+            /** Completionsamples */
+            completionSamples: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Entrieswithoutduration */
+            entriesWithoutDuration: number;
+            /** Episodeswatched */
+            episodesWatched: number;
+            /** Estimatedminutes */
+            estimatedMinutes: number;
+            mostWatchedGenre?: components["schemas"]["SharedMostWatchedOut"] | null;
+            /** Qualifiedgenrepreferences */
+            qualifiedGenrePreferences: components["schemas"]["SharedGenrePrefOut"][];
+            /** Scoredistribution */
+            scoreDistribution: components["schemas"]["SharedScoreBucketOut"][];
+        };
+        /** SharedWatchlistEntryOut */
+        SharedWatchlistEntryOut: {
+            /** Animeid */
+            animeId: number;
+            /** Priority */
+            priority: string;
+            /** Title */
+            title: string;
+            /**
+             * Titleoriginal
+             * @default
+             */
+            titleOriginal: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
         /** StatsCounts */
         StatsCounts: {
             /** Completed */
@@ -1820,6 +2284,25 @@ export interface components {
             updatedAt: string;
             /** Version */
             version: number;
+        };
+        /** UserCardOut */
+        UserCardOut: {
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /** Displayname */
+            displayName: string;
+            /** Username */
+            username: string;
+        };
+        /** UserSearchOut */
+        UserSearchOut: {
+            /** Items */
+            items: components["schemas"]["UserCardOut"][];
+        };
+        /** UsernameRequest */
+        UsernameRequest: {
+            /** Username */
+            username: string;
         };
         /**
          * Visibility
@@ -1991,6 +2474,70 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_social_list_blocks_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockOut"][];
+                };
+            };
+        };
+    };
+    api_social_block_user_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsernameRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockOut"];
+                };
+            };
+        };
+    };
+    api_social_unblock_user_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2235,6 +2782,132 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DashboardResponse"];
                 };
+            };
+        };
+    };
+    api_social_list_friends_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendOut"][];
+                };
+            };
+        };
+    };
+    api_social_list_friend_requests_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequestsOut"];
+                };
+            };
+        };
+    };
+    api_social_send_friend_request_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsernameRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequestSentOut"];
+                };
+            };
+        };
+    };
+    api_social_accept_friend_request_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequestsOut"];
+                };
+            };
+        };
+    };
+    api_social_reject_friend_request_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_social_remove_friendship_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                friendship_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2879,6 +3552,50 @@ export interface operations {
             };
         };
     };
+    api_social_get_privacy_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyOut"];
+                };
+            };
+        };
+    };
+    api_social_update_privacy_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivacyUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyOut"];
+                };
+            };
+        };
+    };
     api_rankings_rankings_view: {
         parameters: {
             query?: {
@@ -3045,6 +3762,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TagOut"];
+                };
+            };
+        };
+    };
+    api_social_search_users_view: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSearchOut"];
+                };
+            };
+        };
+    };
+    api_social_user_profile_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
                 };
             };
         };

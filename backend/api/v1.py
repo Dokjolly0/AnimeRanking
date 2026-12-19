@@ -16,6 +16,8 @@ from api.me import router as me_router
 from api.rankings import router as rankings_router
 from api.ratings import library_router as ratings_library_router
 from api.ratings import router as ratings_router
+from api.social import me_router as social_me_router
+from api.social import router as social_router
 from api.stats import router as stats_router
 from api.tags import library_router as tags_library_router
 from api.tags import router as tags_router
@@ -50,3 +52,5 @@ api.add_router("/dashboard", dashboard_router)
 api.add_router("/stats", stats_router)
 api.add_router("/imports", imports_router)
 api.add_router("/invites", invites_router)
+api.add_router("/me", social_me_router)
+api.add_router("", social_router)

@@ -29,7 +29,7 @@ Implementazione di `plan.md` §3.3 (modalità `INVITE_ONLY`, inviti monouso con 
 
 ## UI
 
-Pagina `/register` (riscatto invito con token, username, email, password, nome visualizzato; link con `?invite=<token>` precompilato) e sezione «Inviti» nella pagina Community per chi ha `canInvite` (creazione con email binding/scadenza, elenco con stato, copia token/link una tantum, revoca). Maggiori dettagli in [`community-privacy.md`](community-privacy.md).
+Implementate: pagina `/register` (riscatto invito con token precompilato da `?invite=<token>`, username, email, password, nome visualizzato, messaggio di successo e link al login) e sezione «Inviti» in `/community` per chi ha `canInvite` (creazione con email binding/scadenza, token mostrato una sola volta in campo readonly, elenco con stato e Revoca). Dettagli e test E2E in [`community-privacy.md`](community-privacy.md).
 
 ## Test
 

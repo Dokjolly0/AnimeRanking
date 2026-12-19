@@ -16,7 +16,37 @@ import { api, type components } from "@/lib/api/client";
 type Me = components["schemas"]["MeResponse"];
 type ImportPreviewOut = components["schemas"]["ImportPreviewOut"];
 type ImportCommitOut = components["schemas"]["ImportCommitOut"];
+type PrivacyOut = components["schemas"]["PrivacyOut"];
+type PrivacyUpdateRequest = components["schemas"]["PrivacyUpdateRequest"];
+type VisibilityValue = "PRIVATE" | "FRIENDS" | "PUBLIC";
 type ConflictStrategy = "keep_local" | "overwrite" | "manual";
+
+const PRIVACY_VISIBILITY_FIELDS: Array<{
+  key:
+    | "profileVisibility"
+    | "ratingsVisibility"
+    | "listsVisibility"
+    | "watchlistVisibility"
+    | "statsVisibility"
+    | "reviewsVisibility"
+    | "rankingsVisibility";
+  label: string;
+  hint: string;
+}> = [
+  { key: "profileVisibility", label: "Profilo", hint: "Nome visualizzato e avatar" },
+  { key: "ratingsVisibility", label: "Voti individuali", hint: "Voto personale per titolo" },
+  { key: "listsVisibility", label: "Liste e stati", hint: "Completati, in visione, pausa, abbandonati" },
+  { key: "watchlistVisibility", label: "Watchlist", hint: "Titoli da guardare" },
+  { key: "statsVisibility", label: "Statistiche", hint: "Aggregati personali" },
+  { key: "reviewsVisibility", label: "Recensioni", hint: "Testi delle recensioni" },
+  { key: "rankingsVisibility", label: "Ranking e collezioni", hint: "Collezioni manuali e dinamiche" },
+];
+
+const PRIVACY_VISIBILITY_OPTIONS: Array<{ value: VisibilityValue; label: string }> = [
+  { value: "PRIVATE", label: "Privato (solo io)" },
+  { value: "FRIENDS", label: "Amici accettati" },
+  { value: "PUBLIC", label: "Utenti autenticati" },
+];
 
 const IMPORT_CATEGORY_LABELS: Record<string, string> = {
   new: "Nuovo",
@@ -30,6 +60,14 @@ const inputClass =
   "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong";
 const labelClass = "mb-1.5 block text-sm font-medium text-foreground";
 
+function extractErrorMessage(error: unknown): string | null {
+  if (error && typeof error === "object") {
+    const candidate = error as { error?: { message?: unknown } };
+    if (typeof candidate.error?.message === "string") return candidate.error.message;
+  }
+  return null;
+}
+
 const STATUS_LABELS: Record<string, string> = {
   ACTIVE: "Attivo",
   SUSPENDED: "Sospeso",
@@ -42,6 +80,22 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+
+  const [privacy, setPrivacy] = useState<PrivacyOut | null>(null);
+  const [privacyDrafts, setPrivacyDrafts] = useState<{
+    profileVisibility: VisibilityValue;
+    ratingsVisibility: VisibilityValue;
+    listsVisibility: VisibilityValue;
+    watchlistVisibility: VisibilityValue;
+    statsVisibility: VisibilityValue;
+    reviewsVisibility: VisibilityValue;
+    rankingsVisibility: VisibilityValue;
+    profileSearchable: boolean;
+    aggregateContribution: boolean;
+  } | null>(null);
+  const [privacySaving, setPrivacySaving] = useState(false);
+  const [privacyError, setPrivacyError] = useState<string | null>(null);
+  const [privacyNotice, setPrivacyNotice] = useState<string | null>(null);
 
   const [totp, setTotp] = useState<TotpSetupOutcome | null>(null);
   const [totpLoading, setTotpLoading] = useState(true);
@@ -90,6 +144,32 @@ export default function SettingsPage() {
         if (!active) return;
         setLoadError("Impossibile contattare il server. Riprova.");
         setLoading(false);
+      });
+
+    api
+      .GET("/api/v1/me/privacy")
+      .then(({ data, response }) => {
+        if (!active) return;
+        if (response.status === 200 && data) {
+          setPrivacy(data);
+          setPrivacyDrafts({
+            profileVisibility: data.profileVisibility as VisibilityValue,
+            ratingsVisibility: data.ratingsVisibility as VisibilityValue,
+            listsVisibility: data.listsVisibility as VisibilityValue,
+            watchlistVisibility: data.watchlistVisibility as VisibilityValue,
+            statsVisibility: data.statsVisibility as VisibilityValue,
+            reviewsVisibility: data.reviewsVisibility as VisibilityValue,
+            rankingsVisibility: data.rankingsVisibility as VisibilityValue,
+            profileSearchable: data.profileSearchable,
+            aggregateContribution: data.aggregateContribution,
+          });
+          setPrivacyError(null);
+        } else if (response.status !== 401) {
+          setPrivacyError("Impossibile caricare le impostazioni privacy. Riprova.");
+        }
+      })
+      .catch(() => {
+        if (active) setPrivacyError("Impossibile contattare il server. Riprova.");
       });
 
     fetchTotpSetup()
@@ -289,6 +369,51 @@ export default function SettingsPage() {
       setImportError("Impossibile contattare il server. Riprova.");
     } finally {
       setImporting(false);
+    }
+  }
+
+  async function handleSavePrivacy() {
+    if (!privacyDrafts) return;
+    setPrivacySaving(true);
+    setPrivacyError(null);
+    setPrivacyNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const payload: PrivacyUpdateRequest = {
+        profileVisibility: privacyDrafts.profileVisibility,
+        ratingsVisibility: privacyDrafts.ratingsVisibility,
+        listsVisibility: privacyDrafts.listsVisibility,
+        watchlistVisibility: privacyDrafts.watchlistVisibility,
+        statsVisibility: privacyDrafts.statsVisibility,
+        reviewsVisibility: privacyDrafts.reviewsVisibility,
+        rankingsVisibility: privacyDrafts.rankingsVisibility,
+        profileSearchable: privacyDrafts.profileSearchable,
+        aggregateContribution: privacyDrafts.aggregateContribution,
+      };
+      const { data, response, error } = await api.PATCH("/api/v1/me/privacy", {
+        body: payload,
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if (response.status === 200 && data) {
+        setPrivacy(data);
+        setPrivacyNotice("Impostazioni privacy salvate.");
+        return;
+      }
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      setPrivacyError(
+        response.status === 400
+          ? extractErrorMessage(error) ?? "Impostazioni privacy non valide."
+          : response.status === 429
+            ? "Troppe richieste: attendi qualche secondo e riprova."
+            : "Impossibile salvare le impostazioni privacy. Riprova.",
+      );
+    } catch {
+      setPrivacyError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setPrivacySaving(false);
     }
   }
 
@@ -712,6 +837,116 @@ export default function SettingsPage() {
                   </ul>
                 ) : null}
               </div>
+            ) : null}
+          </section>
+
+          <section aria-labelledby="titolo-privacy" className="min-w-0 rounded-2xl border border-border bg-surface p-5 sm:p-6">
+            <h2 id="titolo-privacy" className="text-lg font-semibold">
+              Privacy e condivisione
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Tutto è privato per default. Le impostazioni si applicano al tuo profilo condiviso: «Amici accettati» richiede un&apos;amicizia accettata e non bloccata; «Utenti autenticati» rende la sezione visibile a chi ha un account su questa istanza. Note private e tag restano sempre privati.
+            </p>
+            {privacyNotice ? (
+              <div role="status" className="mt-4 rounded-lg border border-emerald-400/40 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-100">
+                {privacyNotice}
+              </div>
+            ) : null}
+            {privacyError ? (
+              <div role="alert" className="mt-4 rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-100">
+                {privacyError}
+              </div>
+            ) : null}
+            {privacyDrafts ? (
+              <>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  {PRIVACY_VISIBILITY_FIELDS.map((field) => (
+                    <div key={field.key}>
+                      <label htmlFor={`privacy-${field.key}`} className={labelClass}>
+                        {field.label}
+                      </label>
+                      <select
+                        id={`privacy-${field.key}`}
+                        value={privacyDrafts[field.key]}
+                        onChange={(event) =>
+                          setPrivacyDrafts((previous) =>
+                            previous
+                              ? {
+                                  ...previous,
+                                  [field.key]: event.target.value as VisibilityValue,
+                                }
+                              : previous,
+                          )
+                        }
+                        className={inputClass}
+                      >
+                        {PRIVACY_VISIBILITY_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="mt-1 text-xs text-muted">{field.hint}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 space-y-3 rounded-xl border border-border bg-background/40 p-4">
+                  <label className="flex items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={privacyDrafts.profileSearchable}
+                      onChange={(event) =>
+                        setPrivacyDrafts((previous) =>
+                          previous
+                            ? { ...previous, profileSearchable: event.target.checked }
+                            : previous,
+                        )
+                      }
+                      className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                    />
+                    <span>
+                      <span className="block font-medium">Rendimi ricercabile</span>
+                      <span className="block text-xs text-muted">
+                        Consente agli altri utenti di trovarti per username o nome visualizzato nella ricerca profili (solo nome visualizzato e avatar).
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={privacyDrafts.aggregateContribution}
+                      onChange={(event) =>
+                        setPrivacyDrafts((previous) =>
+                          previous
+                            ? { ...previous, aggregateContribution: event.target.checked }
+                            : previous,
+                        )
+                      }
+                      className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                    />
+                    <span>
+                      <span className="block font-medium">Contribuisci alla media community</span>
+                      <span className="block text-xs text-muted">
+                        Consenso separato e disattivato di default: i tuoi voti contribuiranno solo agli aggregati con soglia minima quando la community interna sarà attiva (v0.5). I voti individuali restano privati.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <Button variant="secondary" onClick={() => void handleSavePrivacy()} disabled={privacySaving}>
+                    {privacySaving ? "Salvataggio…" : "Salva privacy"}
+                  </Button>
+                  {privacy ? (
+                    <p className="text-xs text-muted">
+                      Ultimo aggiornamento: {new Date(privacy.updatedAt).toLocaleString("it-IT")}
+                    </p>
+                  ) : null}
+                </div>
+              </>
+            ) : !privacyError ? (
+              <p role="status" className="mt-4 text-sm text-muted">
+                Caricamento delle impostazioni privacy…
+              </p>
             ) : null}
           </section>
 

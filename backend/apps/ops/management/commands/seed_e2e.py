@@ -57,6 +57,10 @@ class Command(BaseCommand):
                 email=user.email,
                 defaults={"primary": True, "verified": True},
             )
+        from apps.ops.services import update_app_settings
+
+        # Ambiente E2E: abilita il riscatto inviti per il test di registrazione.
+        update_app_settings(owner, registration_mode="INVITE_ONLY")
 
         fixtures = [
             {

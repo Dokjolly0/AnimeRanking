@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.db import models
+from django.db.models import F, Q
 from django.utils import timezone
 
 
@@ -51,3 +52,116 @@ class Invite(models.Model):
 
     def __str__(self) -> str:
         return f"Invite({self.pk}:{self.status})"
+
+
+class Visibility(models.TextChoices):
+    PRIVATE = "PRIVATE", "Privato"
+    FRIENDS = "FRIENDS", "Amici"
+    PUBLIC = "PUBLIC", "Utenti autenticati"
+
+
+class PrivacySetting(models.Model):
+    """Impostazioni privacy per utente (default tutto PRIVATE, contributo off)."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="privacy",
+    )
+    profile_visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE
+    )
+    ratings_visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE
+    )
+    lists_visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE
+    )
+    watchlist_visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE
+    )
+    stats_visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE
+    )
+    reviews_visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE
+    )
+    rankings_visibility = models.CharField(
+        max_length=10, choices=Visibility.choices, default=Visibility.PRIVATE
+    )
+    profile_searchable = models.BooleanField(default=False)
+    aggregate_contribution = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "privacy_settings"
+
+    def __str__(self) -> str:
+        return f"PrivacySetting({self.user_id})"
+
+
+class Friendship(models.Model):
+    """Relazione unica per coppia canonica (user_low < user_high)."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "In attesa"
+        ACCEPTED = "ACCEPTED", "Accettata"
+
+    user_low = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="friendships_low"
+    )
+    user_high = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="friendships_high"
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sent_friend_requests",
+    )
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "friendships"
+        ordering = ["-updated_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["user_low", "user_high"], name="uniq_friendship_pair"),
+            models.CheckConstraint(
+                condition=Q(user_low__lt=F("user_high")), name="friendship_pair_ordered"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user_high", "status"], name="friendship_high_status_idx"),
+        ]
+
+    def other_user_id(self, user_id: int) -> int:
+        return self.user_high_id if self.user_low_id == user_id else self.user_low_id
+
+    def __str__(self) -> str:
+        return f"Friendship({self.pk}:{self.status})"
+
+
+class UserBlock(models.Model):
+    blocker = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="blocks_made"
+    )
+    blocked = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="blocks_received"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "user_blocks"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["blocker", "blocked"], name="uniq_user_block_pair"),
+            models.CheckConstraint(
+                condition=~Q(blocker=F("blocked")), name="user_block_no_self_block"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Block({self.blocker_id}->{self.blocked_id})"

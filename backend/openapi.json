@@ -349,6 +349,25 @@
         "title": "AnimeSummary",
         "type": "object"
       },
+      "BlockOut": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserCardOut"
+          }
+        },
+        "required": [
+          "user",
+          "createdAt"
+        ],
+        "title": "BlockOut",
+        "type": "object"
+      },
       "CollectionCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1531,6 +1550,108 @@
         "title": "Format",
         "type": "string"
       },
+      "FriendOut": {
+        "additionalProperties": false,
+        "properties": {
+          "friendshipId": {
+            "title": "Friendshipid",
+            "type": "integer"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserCardOut"
+          }
+        },
+        "required": [
+          "friendshipId",
+          "user",
+          "since"
+        ],
+        "title": "FriendOut",
+        "type": "object"
+      },
+      "FriendRequestOut": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserCardOut"
+          }
+        },
+        "required": [
+          "id",
+          "user",
+          "createdAt"
+        ],
+        "title": "FriendRequestOut",
+        "type": "object"
+      },
+      "FriendRequestSentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserCardOut"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "user",
+          "createdAt"
+        ],
+        "title": "FriendRequestSentOut",
+        "type": "object"
+      },
+      "FriendRequestsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "incoming": {
+            "items": {
+              "$ref": "#/components/schemas/FriendRequestOut"
+            },
+            "title": "Incoming",
+            "type": "array"
+          },
+          "outgoing": {
+            "items": {
+              "$ref": "#/components/schemas/FriendRequestOut"
+            },
+            "title": "Outgoing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "incoming",
+          "outgoing"
+        ],
+        "title": "FriendRequestsOut",
+        "type": "object"
+      },
       "GenreOut": {
         "additionalProperties": false,
         "properties": {
@@ -2536,6 +2657,296 @@
         "title": "Priority",
         "type": "string"
       },
+      "PrivacyOut": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregateContribution": {
+            "title": "Aggregatecontribution",
+            "type": "boolean"
+          },
+          "listsVisibility": {
+            "title": "Listsvisibility",
+            "type": "string"
+          },
+          "profileSearchable": {
+            "title": "Profilesearchable",
+            "type": "boolean"
+          },
+          "profileVisibility": {
+            "title": "Profilevisibility",
+            "type": "string"
+          },
+          "rankingsVisibility": {
+            "title": "Rankingsvisibility",
+            "type": "string"
+          },
+          "ratingsVisibility": {
+            "title": "Ratingsvisibility",
+            "type": "string"
+          },
+          "reviewsVisibility": {
+            "title": "Reviewsvisibility",
+            "type": "string"
+          },
+          "statsVisibility": {
+            "title": "Statsvisibility",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "watchlistVisibility": {
+            "title": "Watchlistvisibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profileVisibility",
+          "ratingsVisibility",
+          "listsVisibility",
+          "watchlistVisibility",
+          "statsVisibility",
+          "reviewsVisibility",
+          "rankingsVisibility",
+          "profileSearchable",
+          "aggregateContribution",
+          "updatedAt"
+        ],
+        "title": "PrivacyOut",
+        "type": "object"
+      },
+      "PrivacyUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregateContribution": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aggregatecontribution"
+          },
+          "listsVisibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Visibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profileSearchable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profilesearchable"
+          },
+          "profileVisibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Visibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rankingsVisibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Visibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ratingsVisibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Visibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewsVisibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Visibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statsVisibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Visibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "watchlistVisibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Visibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "PrivacyUpdateRequest",
+        "type": "object"
+      },
+      "ProfileOut": {
+        "additionalProperties": false,
+        "properties": {
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
+          "collections": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SharedCollectionOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collections"
+          },
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "friendshipId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Friendshipid"
+          },
+          "isSelf": {
+            "title": "Isself",
+            "type": "boolean"
+          },
+          "lists": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SharedListEntryOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lists"
+          },
+          "ratings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SharedRatingOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratings"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "reviews": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SharedReviewOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviews"
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharedStatsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "watchlist": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SharedWatchlistEntryOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watchlist"
+          }
+        },
+        "required": [
+          "username",
+          "displayName",
+          "isSelf",
+          "relation"
+        ],
+        "title": "ProfileOut",
+        "type": "object"
+      },
       "RankingItemOut": {
         "additionalProperties": false,
         "properties": {
@@ -3022,6 +3433,504 @@
         "title": "SecondaryRatingsUpdateRequest",
         "type": "object"
       },
+      "SharedCollectionItemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "title": "Animeid",
+            "type": "integer"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "externalProvider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Externalprovider"
+          },
+          "externalScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Externalscore"
+          },
+          "personalScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personalscore"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "animeId",
+          "title"
+        ],
+        "title": "SharedCollectionItemOut",
+        "type": "object"
+      },
+      "SharedCollectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SharedCollectionItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "kind",
+          "items",
+          "updatedAt"
+        ],
+        "title": "SharedCollectionOut",
+        "type": "object"
+      },
+      "SharedCommunityComparisonOut": {
+        "additionalProperties": false,
+        "properties": {
+          "aboveCount": {
+            "title": "Abovecount",
+            "type": "integer"
+          },
+          "averageDifference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagedifference"
+          },
+          "belowCount": {
+            "title": "Belowcount",
+            "type": "integer"
+          },
+          "comparedCount": {
+            "title": "Comparedcount",
+            "type": "integer"
+          },
+          "equalCount": {
+            "title": "Equalcount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "comparedCount",
+          "aboveCount",
+          "belowCount",
+          "equalCount"
+        ],
+        "title": "SharedCommunityComparisonOut",
+        "type": "object"
+      },
+      "SharedGenreOut": {
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "displayName"
+        ],
+        "title": "SharedGenreOut",
+        "type": "object"
+      },
+      "SharedGenrePrefOut": {
+        "additionalProperties": false,
+        "properties": {
+          "averageScore": {
+            "title": "Averagescore",
+            "type": "number"
+          },
+          "genre": {
+            "$ref": "#/components/schemas/SharedGenreOut"
+          },
+          "ratedCount": {
+            "title": "Ratedcount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "genre",
+          "ratedCount",
+          "averageScore"
+        ],
+        "title": "SharedGenrePrefOut",
+        "type": "object"
+      },
+      "SharedListEntryOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "title": "Animeid",
+            "type": "integer"
+          },
+          "completedOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedon"
+          },
+          "episodeCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episodecount"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "integer"
+          },
+          "startedOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedon"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "titleOriginal": {
+            "default": "",
+            "title": "Titleoriginal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "animeId",
+          "title",
+          "status",
+          "progress"
+        ],
+        "title": "SharedListEntryOut",
+        "type": "object"
+      },
+      "SharedMostWatchedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "completedCount": {
+            "title": "Completedcount",
+            "type": "integer"
+          },
+          "genre": {
+            "$ref": "#/components/schemas/SharedGenreOut"
+          }
+        },
+        "required": [
+          "genre",
+          "completedCount"
+        ],
+        "title": "SharedMostWatchedOut",
+        "type": "object"
+      },
+      "SharedRatingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "title": "Animeid",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "titleOriginal": {
+            "default": "",
+            "title": "Titleoriginal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "animeId",
+          "title",
+          "score"
+        ],
+        "title": "SharedRatingOut",
+        "type": "object"
+      },
+      "SharedReviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "title": "Animeid",
+            "type": "integer"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "spoiler": {
+            "title": "Spoiler",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "animeId",
+          "title",
+          "body",
+          "spoiler",
+          "updatedAt"
+        ],
+        "title": "SharedReviewOut",
+        "type": "object"
+      },
+      "SharedScoreBucketOut": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "score",
+          "count"
+        ],
+        "title": "SharedScoreBucketOut",
+        "type": "object"
+      },
+      "SharedStatsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "averageCompletionDays": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagecompletiondays"
+          },
+          "averageScore": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagescore"
+          },
+          "communityComparison": {
+            "$ref": "#/components/schemas/SharedCommunityComparisonOut"
+          },
+          "completionSamples": {
+            "title": "Completionsamples",
+            "type": "integer"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "entriesWithoutDuration": {
+            "title": "Entrieswithoutduration",
+            "type": "integer"
+          },
+          "episodesWatched": {
+            "title": "Episodeswatched",
+            "type": "integer"
+          },
+          "estimatedMinutes": {
+            "title": "Estimatedminutes",
+            "type": "integer"
+          },
+          "mostWatchedGenre": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharedMostWatchedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qualifiedGenrePreferences": {
+            "items": {
+              "$ref": "#/components/schemas/SharedGenrePrefOut"
+            },
+            "title": "Qualifiedgenrepreferences",
+            "type": "array"
+          },
+          "scoreDistribution": {
+            "items": {
+              "$ref": "#/components/schemas/SharedScoreBucketOut"
+            },
+            "title": "Scoredistribution",
+            "type": "array"
+          }
+        },
+        "required": [
+          "counts",
+          "episodesWatched",
+          "estimatedMinutes",
+          "entriesWithoutDuration",
+          "scoreDistribution",
+          "qualifiedGenrePreferences",
+          "communityComparison",
+          "completionSamples"
+        ],
+        "title": "SharedStatsOut",
+        "type": "object"
+      },
+      "SharedWatchlistEntryOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "title": "Animeid",
+            "type": "integer"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "titleOriginal": {
+            "default": "",
+            "title": "Titleoriginal",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "animeId",
+          "title",
+          "priority",
+          "updatedAt"
+        ],
+        "title": "SharedWatchlistEntryOut",
+        "type": "object"
+      },
       "StatsCounts": {
         "additionalProperties": false,
         "properties": {
@@ -3402,6 +4311,67 @@
         "title": "TrackingOut",
         "type": "object"
       },
+      "UserCardOut": {
+        "additionalProperties": false,
+        "properties": {
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "displayName"
+        ],
+        "title": "UserCardOut",
+        "type": "object"
+      },
+      "UserSearchOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UserCardOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "UserSearchOut",
+        "type": "object"
+      },
+      "UsernameRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "title": "UsernameRequest",
+        "type": "object"
+      },
       "Visibility": {
         "enum": [
           "PRIVATE",
@@ -3738,6 +4708,102 @@
         "summary": "Logout All Sessions",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/blocks": {
+      "get": {
+        "operationId": "api_social_list_blocks_view",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BlockOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Blocks View",
+        "tags": [
+          "social"
+        ]
+      },
+      "post": {
+        "operationId": "api_social_block_user_view",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsernameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Block User View",
+        "tags": [
+          "social"
+        ]
+      }
+    },
+    "/api/v1/blocks/{username}": {
+      "delete": {
+        "operationId": "api_social_unblock_user_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Unblock User View",
+        "tags": [
+          "social"
         ]
       }
     },
@@ -4156,6 +5222,196 @@
         "summary": "Dashboard View",
         "tags": [
           "dashboard"
+        ]
+      }
+    },
+    "/api/v1/friends": {
+      "get": {
+        "operationId": "api_social_list_friends_view",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FriendOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Friends View",
+        "tags": [
+          "social"
+        ]
+      }
+    },
+    "/api/v1/friends/requests": {
+      "get": {
+        "operationId": "api_social_list_friend_requests_view",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendRequestsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Friend Requests View",
+        "tags": [
+          "social"
+        ]
+      },
+      "post": {
+        "operationId": "api_social_send_friend_request_view",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsernameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendRequestSentOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Send Friend Request View",
+        "tags": [
+          "social"
+        ]
+      }
+    },
+    "/api/v1/friends/requests/{request_id}/accept": {
+      "post": {
+        "operationId": "api_social_accept_friend_request_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendRequestsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Accept Friend Request View",
+        "tags": [
+          "social"
+        ]
+      }
+    },
+    "/api/v1/friends/requests/{request_id}/reject": {
+      "post": {
+        "operationId": "api_social_reject_friend_request_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Reject Friend Request View",
+        "tags": [
+          "social"
+        ]
+      }
+    },
+    "/api/v1/friends/{friendship_id}": {
+      "delete": {
+        "operationId": "api_social_remove_friendship_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "friendship_id",
+            "required": true,
+            "schema": {
+              "title": "Friendship Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Remove Friendship View",
+        "tags": [
+          "social"
         ]
       }
     },
@@ -5245,6 +6501,68 @@
         ]
       }
     },
+    "/api/v1/me/privacy": {
+      "get": {
+        "operationId": "api_social_get_privacy_view",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Privacy View",
+        "tags": [
+          "privacy"
+        ]
+      },
+      "patch": {
+        "operationId": "api_social_update_privacy_view",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivacyUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Update Privacy View",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
     "/api/v1/rankings": {
       "get": {
         "operationId": "api_rankings_rankings_view",
@@ -5755,6 +7073,94 @@
         "summary": "Update Tag View",
         "tags": [
           "tags"
+        ]
+      }
+    },
+    "/api/v1/users/search": {
+      "get": {
+        "operationId": "api_social_search_users_view",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSearchOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Search Users View",
+        "tags": [
+          "social"
+        ]
+      }
+    },
+    "/api/v1/users/{username}": {
+      "get": {
+        "operationId": "api_social_user_profile_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "User Profile View",
+        "tags": [
+          "social"
         ]
       }
     }

@@ -391,6 +391,10 @@ test.describe("utente ordinario e layout mobile 360px", () => {
     await expect(page.getByRole("heading", { name: "Statistiche", level: 1 })).toBeVisible();
     await assertNoHorizontalOverflow("Statistiche");
 
+    await page.getByRole("link", { name: "Community", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Community", level: 1 })).toBeVisible();
+    await assertNoHorizontalOverflow("Community");
+
     await page.getByRole("link", { name: "Impostazioni", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Impostazioni", level: 1 })).toBeVisible();
     await expect(page.locator("#contenuto").getByText("e2e_viewer", { exact: true })).toBeVisible();
