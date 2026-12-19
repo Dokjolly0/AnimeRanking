@@ -52,8 +52,11 @@ X-CSRFToken: <token>
 ## Ricerca e dettaglio
 
 ```http
+GET /api/v1/anime/genres
 GET /api/v1/anime/search?q=anime&limit=20&cursor=<firmato>
 ```
+
+- `GET /api/v1/anime/genres`: elenco dei generi del catalogo (`[{slug, displayName}]`) ordinato per nome visualizzato; login obbligatorio (`401` senza sessione). Usato dal form di aggiunta rapida e dai filtri ranking.
 
 - Login obbligatorio (`401` senza sessione). Query normalizzata; se lunga meno di 2 caratteri restituisce lista vuota.
 - Risposta: `{ "items": [...], "total": N, "nextCursor": "..." | null }`; ordinamento keyset per `id`.

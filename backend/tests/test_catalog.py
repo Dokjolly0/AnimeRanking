@@ -273,3 +273,17 @@ def test_search_and_detail_api_with_signed_cursor() -> None:
 def test_catalog_models_registered_on_custom_admin_site() -> None:
     assert isinstance(admin_site._registry[Anime], AnimeAdmin)
     assert Genre in admin_site._registry
+
+
+def test_genres_endpoint_requires_login_and_returns_sorted_genres() -> None:
+    make_user("viewer")
+    client = logged_client("viewer")
+    response = client.get("/api/v1/anime/genres")
+    assert response.status_code == 200
+    genres = response.json()
+    assert {"slug": "romance", "displayName": "Romance"} in genres
+    assert {"slug": "comedy", "displayName": "Commedia"} in genres
+    assert [item["displayName"] for item in genres] == sorted(
+        item["displayName"] for item in genres
+    )
+    assert Client().get("/api/v1/anime/genres").status_code == 401

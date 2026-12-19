@@ -30,6 +30,7 @@ def test_committed_openapi_schema_is_in_sync_and_covers_v01_endpoints(tmp_path: 
         "/api/v1/me/export",
         "/api/v1/anime/search",
         "/api/v1/anime/{anime_id}",
+        "/api/v1/anime/genres",
         "/api/v1/anime",
         "/api/v1/library",
         "/api/v1/library/{anime_id}",

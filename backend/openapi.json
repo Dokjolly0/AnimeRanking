@@ -1746,6 +1746,37 @@
         ]
       }
     },
+    "/api/v1/anime/genres": {
+      "get": {
+        "operationId": "api_catalog_list_genres",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GenreOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Genres",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/anime/search": {
       "get": {
         "operationId": "api_catalog_search_anime",

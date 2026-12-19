@@ -269,6 +269,14 @@ def create_anime(request, payload: AnimeCreateRequest):
     return Status(201, _detail(anime))
 
 
+@router.get("/genres", response=list[GenreOut], auth=session_auth)
+def list_genres(request):
+    return [
+        GenreOut(slug=genre.slug, display_name=genre.display_name)
+        for genre in Genre.objects.order_by("display_name")
+    ]
+
+
 @router.get("/{anime_id}", response=AnimeDetail, auth=session_auth)
 def get_anime(request, anime_id: int):
     try:

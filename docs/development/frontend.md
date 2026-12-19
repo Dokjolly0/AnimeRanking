@@ -48,7 +48,8 @@ frontend/src/
     (app)/
       layout.tsx            # AppShell: guardia sessione, navigazione, logout
       page.tsx              # Dashboard collegata a GET /api/v1/dashboard (+1 episodio)
-      explore/page.tsx      # segnaposto (task catalogo/quick-add)
+      explore/page.tsx      # Esplora: ricerca paginata + aggiunta rapida anime mancante (proprietario)
+      anime/[id]/page.tsx   # scheda anime (segnaposto, prossimo task)
       library/page.tsx      # segnaposto (task liste/tracking)
       rankings/page.tsx     # segnaposto (task ranking)
       settings/page.tsx     # segnaposto (task impostazioni/export/MFA)
@@ -75,6 +76,12 @@ frontend/src/
 ## Dashboard (`(app)/page.tsx`)
 
 Collegata a `GET /api/v1/dashboard` (tipi generati): stato di caricamento con skeleton e `role="status"`, errore con pulsante "Riprova", riepilogo conteggi (in visione, completati, da guardare, voto medio), lista "In visione" con pulsante `+1 episodio` per riga, "Prossimi dalla watchlist" per priorità, card "Il tuo genere preferito" con top 5 (o messaggio se meno di 3 titoli valutati), collegamenti a Esplora/Impostazioni. Nessun dato è calcolato lato frontend.
+
+## Esplora (`(app)/explore/page.tsx`)
+
+- **Ricerca:** form con input `type="search"` + pulsante "Cerca" (invio esplicito o Enter; nessuna richiesta per ogni tasto). Query < 2 caratteri → messaggio senza chiamata API; altrimenti `GET /api/v1/anime/search?q=&limit=20` tramite client generato. Risultati in griglia responsive con titolo, titolo originale, formato/anno/episodi, badge "Locale" per `origin=MANUAL`, chip generi, link alla scheda `/anime/{id}`. Stato vuoto con suggerimento; "Carica altri risultati" usa il `nextCursor` firmato; skeleton durante il caricamento; errori in `role="alert"`; `401` → `/login`.
+- **Aggiunta rapida (solo proprietario):** al mount `GET /api/v1/me`; se `roleLabel === "Super Admin"` compare il pulsante "Aggiungi anime mancante" (anche nello stato vuoto, con titolo precompilato dalla query) e vengono caricati i generi da `GET /api/v1/anime/genres`. Il form ha: titolo visualizzato (obbligatorio), titolo originale, titoli alternativi (uno per riga), formato, stato pubblicazione, data inizio, episodi, durata, URL copertina http/https, sinossi, checkbox generi. Il submit invia `POST /api/v1/anime` con `X-CSRFToken`; `201` → navigazione a `/anime/{id}`; `403` ("Solo il proprietario…"), `429`, `400` (messaggio dall'envelope) e `422` gestiti in `role="alert"`. I non proprietari non vedono il form e il backend rifiuta comunque con 403.
+- La verifica di questo task è `pnpm lint`, `pnpm typecheck`, `pnpm build` (tutte verdi; la route dinamica `/anime/[id]` è in Partial Prerender con `AppShell` avvolto in `<Suspense>` nel layout del gruppo `(app)`).
 
 ## Convenzioni UI
 
