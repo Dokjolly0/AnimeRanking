@@ -30,6 +30,7 @@ anime-rank/
 - [`docs/README.md`](docs/README.md) — indice documentazione e processo ADR
 - [`docs/adr/README.md`](docs/adr/README.md) — decisioni architetturali
 - [`docs/development/backend.md`](docs/development/backend.md) — setup e test backend
+- [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend
 - [`plan.md`](plan.md) — specifica completa
 
 ## Avvio rapido backend
@@ -44,6 +45,16 @@ python manage.py check
 ```
 
 Per creare il primo Super Admin: `python manage.py bootstrap_admin --username owner --email owner@example.com` (password richiesta in modo interattivo).
+
+## Avvio rapido frontend
+
+```powershell
+cd frontend
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Verifiche: `pnpm lint`, `pnpm typecheck`, `pnpm build`.
 
 ## Test di repository
 
