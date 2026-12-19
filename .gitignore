@@ -1,0 +1,37 @@
+# Dipendenze e ambienti
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Frontend
+next/.next/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+*.tsbuildinfo
+
+# Ambiente e segreti
+.env
+.env.*
+!.env.example
+
+# Database e artefatti locali
+*.sqlite3
+*.db
+*.log
+backend/staticfiles/
+backend/media/
+backups/
+test-results/
+playwright-report/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
