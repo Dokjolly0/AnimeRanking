@@ -2,7 +2,7 @@
 
 Anime tracker personale con ranking flessibili — web app self-hosted.
 
-> Stato: implementazione avviata secondo [`plan.md`](plan.md) v1.2. Il progetto è in sviluppo: la v0.1 (Tracker personale) è in costruzione.
+> Stato: **v0.1 (Tracker personale)** implementata secondo [`plan.md`](plan.md) v1.2, con una riserva esplicita: il **gate del provider esterno è ancora aperto** (ADR-0006), quindi ricerca/ranking/voti esterni funzionano solo su catalogo manuale e snapshot locali, non da una fonte esterna autorizzata. Dettagli in [Stato v0.1 e limiti noti](#stato-v01-e-limiti-noti).
 
 ## Stack
 
@@ -43,6 +43,7 @@ anime-rank/
 - [`docs/development/e2e.md`](docs/development/e2e.md) — test end-to-end Playwright (backend + frontend reali, MFA, export, mobile 360 px)
 - [`docs/development/ci.md`](docs/development/ci.md) — GitHub Actions, test backend su PostgreSQL reale e test di concorrenza
 - [`docs/operations/backup.md`](docs/operations/backup.md) — backup PostgreSQL cifrato, gestione chiave, restore-check su database isolato
+- [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) — manutenzione, troubleshooting e recovery
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend
 - [`docs/development/deployment.md`](docs/development/deployment.md) — Docker Compose, Caddy, variabili d'ambiente e avvio
 - [`plan.md`](plan.md) — specifica completa
@@ -74,8 +75,39 @@ Aprire `http://localhost:3000` (redirect a `/login` senza sessione; Next inoltra
 Verifiche: `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm check:api`.
 Test end-to-end (avvia da solo backend Django E2E + frontend): `pnpm exec playwright install chromium` una tantum, poi `pnpm test:e2e`.
 
+## Avvio con Docker Compose
+
+```powershell
+Copy-Item .env.example .env
+# compilare .env: dominio, DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS (includere localhost,127.0.0.1),
+# APP_BASE_URL, NEXT_PUBLIC_APP_BASE_URL, POSTGRES_PASSWORD
+docker compose up -d --build
+docker compose ps                       # caddy, api, web, db healthy
+docker compose exec api python manage.py bootstrap_admin --username owner --email owner@example.com
+```
+
+Lo stack espone solo Caddy (80/443), esegue migrazioni e `collectstatic` all'avvio di `api` e non include credenziali predefinite. Dettagli, TLS e variabili in [`docs/development/deployment.md`](docs/development/deployment.md).
+
+## Manutenzione e recovery
+
+- Cleanup periodico (manuale o cron dell'host): `docker compose exec api python manage.py cleanup_rate_limits` e `cleanup_idempotency_keys`.
+- Backup cifrato giornaliero con chiave separata e restore-check trimestrale su DB isolato: [`docs/operations/backup.md`](docs/operations/backup.md).
+- Troubleshooting, reset lockout, sessioni, `409`, aggiornamenti e procedura di recovery: [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md).
+
 ## Test di repository
 
 ```powershell
 python -m unittest discover -s tests -p "test_*.py"
 ```
+
+## Stato v0.1 e limiti noti
+
+**Implementato e verificato:** login/logout/MFA TOTP con `django-allauth` + protezione Django Admin, ruoli nativi Django e ultimo Super Admin protetto, catalogo manuale con ricerca/cursore firmato/quick-add proprietario, tracker personale con progresso atomico idempotente e versione ottimistica, ranking personale ed esterno su snapshot con filtri AND/OR e scope, dashboard/statistiche, export JSON, rate limiting su PostgreSQL, backup/restore cifrato, CI GitHub Actions, suite Playwright con axe e mobile 360 px.
+
+**Aperto / da completare:**
+
+- **Provider esterno (ADR-0006):** gate aperto, nessuna fonte esterna autorizzata integrata. `FakeProvider` è bloccato in produzione; voti/ranking esterni esistono solo da snapshot nel DB o dati di test. CAT-01/CAT-03 e RANK-03 restano quindi coperti dal fallback manuale, non da un provider reale.
+- **CI GitHub Actions:** workflow configurato e validato nei comandi in locale (suite PostgreSQL reale, Ruff, build, E2E, deploy check); la prima esecuzione sul remoto GitHub va verificata dopo il push.
+- **Ambiente di produzione:** lo stack Compose è stato avviato con successo in locale (incluso login browser via Caddy e backup/restore reale); restano da provare dominio pubblico con certificato ACME, persistenza volumi tra riavvii, chiave `gpg` e procedure di recovery su host reale.
+- **Accessibilità:** axe (WCAG A/AA) e focus da tastiera verdi sulle schermate principali; non sono stati eseguiti test con screen reader reali né ridimensionamento al 200%.
+- **Fuori perimetro v0.1:** valutazioni secondarie, tag personali, recensioni, ranking manuali, filtri salvati, import/export CSV, amicizie/community, registrazione pubblica e ranking bayesiano non sono attivati.
