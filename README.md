@@ -31,6 +31,7 @@ anime-rank/
 - [`docs/adr/README.md`](docs/adr/README.md) — decisioni architetturali
 - [`docs/development/backend.md`](docs/development/backend.md) — setup e test backend
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend
+- [`docs/development/deployment.md`](docs/development/deployment.md) — Docker Compose, Caddy, variabili d'ambiente e avvio
 - [`plan.md`](plan.md) — specifica completa
 
 ## Avvio rapido backend
