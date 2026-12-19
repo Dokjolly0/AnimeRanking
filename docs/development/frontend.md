@@ -52,7 +52,7 @@ frontend/src/
       anime/[id]/page.tsx   # scheda anime: dettagli, voto esterno, gestione libreria completa
       library/page.tsx      # Le mie liste: filtri stato/preferiti, paginazione, riepilogo record
       rankings/page.tsx     # Ranking: sorgente, filtri combinabili, scope, paginazione
-      settings/page.tsx     # segnaposto (task impostazioni/export/MFA)
+      settings/page.tsx     # Impostazioni: profilo, MFA TOTP, export JSON, logout-all
     healthz/route.ts        # health check minimale per Compose
   components/
     app-shell.tsx           # layout applicativo, nav, utente, "Esci"
@@ -110,6 +110,17 @@ Collegata a `GET /api/v1/dashboard` (tipi generati): stato di caricamento con sk
 - "Mostra ranking" applica i filtri (nuovo oggetto `applied` → effetto di fetch) e `GET /api/v1/rankings` con `limit=20`; "Azzera filtri" ripristina i default. "Carica altri risultati" usa `nextCursor` firmato e accoda gli item mantenendo le posizioni `rank` restituite dal backend.
 - Intestazione risultati: nome sorgente, totale, scala 1–10, **scope** dichiarato (`my-rated-anime` / `external-snapshots:...`) con spiegazione esplicita che il ranking esterno riguarda gli snapshot presenti nel catalogo locale e non l'intero catalogo del provider.
 - Lista responsive (non solo tabella): badge posizione numerico, titolo linkato alla scheda, titolo originale, formato/anno, per l'esterno provider e numero voti (più il voto personale se presente), punteggio grande a destra etichettato "Voto personale" o "Voto esterno". Stato vuoto con messaggio specifico per sorgente e pulsanti "Azzera filtri"/"Vai a Esplora".
+- Verifica del task: `pnpm lint`, `pnpm typecheck`, `pnpm build` verdi.
+
+## Impostazioni (`(app)/settings/page.tsx`)
+
+- **Profilo:** `GET /api/v1/me`; mostra username, nome visualizzato, email (solo propria), ruolo derivato (`roleLabel`), stato, lingua e timezone. Errore con "Riprova"; `401` → `/login`.
+- **MFA TOTP:** chiave `fetchTotpSetup()` in `src/lib/api/auth.ts` — `GET /api/v1/auth/browser/v1/account/authenticators/totp`:
+  - `200` con `data.type === "totp"` → riquadro "MFA attiva su questo account.";
+  - `404` con `meta.secret`/`meta.totp_url` → passi guidati: link `otpauth://` per l'app, chiave segreta in `<code>`, avviso di non condividerla, campo codice e "Attiva MFA" (`POST .../account/authenticators/totp` con `X-CSRFToken`); `200` → stato aggiornato a MFA attiva e messaggio `role="status"`; codice non valido → `role="alert"`;
+  - `401` → sessione scaduta; altri errori → messaggio con possibilità di ricaricare.
+- **I tuoi dati:** "Scarica export JSON" chiama `GET /api/v1/me/export` con il client tipizzato e genera un download locale `animerank-export.json` (Blob); gestisce `429` ("limite di esportazioni per ora"), `401`, errore di rete; nota sul limite 10 export/ora e sul fatto che l'export non sostituisce il backup server.
+- **Sessioni e dispositivi:** "Esci da tutti i dispositivi" in due passaggi (avviso: viene chiusa anche la sessione corrente + "Confermi: esci da tutti"/"Annulla") → `POST /api/v1/auth/logout-all` con CSRF → `/login`. Il logout singolo resta nella sidebar (`Esci`, solo sessione corrente).
 - Verifica del task: `pnpm lint`, `pnpm typecheck`, `pnpm build` verdi.
 
 ## Convenzioni UI

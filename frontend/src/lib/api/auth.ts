@@ -135,3 +135,60 @@ export async function logoutCurrentSession(): Promise<void> {
 export async function logoutAllSessions(): Promise<void> {
   await logoutRequest("/api/v1/auth/logout-all");
 }
+
+export type TotpSetupOutcome =
+  | { status: "enabled" }
+  | { status: "setup"; secret: string; totpUrl: string }
+  | { status: "error"; message: string };
+
+export async function fetchTotpSetup(): Promise<TotpSetupOutcome> {
+  try {
+    const response = await fetch(`${HEADLESS}/account/authenticators/totp`, {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (response.status === 200) {
+      const body = (await response.json().catch(() => null)) as {
+        data?: { type?: string };
+      } | null;
+      if (body?.data?.type === "totp") {
+        return { status: "enabled" };
+      }
+    }
+    if (response.status === 404) {
+      const body = (await response.json().catch(() => null)) as {
+        meta?: { secret?: string; totp_url?: string };
+      } | null;
+      if (body?.meta?.secret && body.meta.totp_url) {
+        return { status: "setup", secret: body.meta.secret, totpUrl: body.meta.totp_url };
+      }
+    }
+    if (response.status === 401) {
+      return { status: "error", message: "Sessione scaduta: accedi di nuovo." };
+    }
+    return {
+      status: "error",
+      message: "Impossibile verificare lo stato della MFA. Riprova.",
+    };
+  } catch {
+    return { status: "error", message: "Impossibile contattare il server. Riprova." };
+  }
+}
+
+export async function activateTotp(code: string): Promise<AuthOutcome> {
+  try {
+    const response = await authPost("/account/authenticators/totp", { code });
+    if (response.status === 200) {
+      return { status: "ok" };
+    }
+    if (response.status === 429) {
+      return { status: "error", message: "Troppi tentativi. Riprova più tardi." };
+    }
+    if (response.status === 400 || response.status === 422) {
+      return { status: "error", message: "Codice non valido. Controlla l'app di autenticazione e riprova." };
+    }
+    return { status: "error", message: "Impossibile attivare la MFA. Riprova." };
+  } catch {
+    return { status: "error", message: "Impossibile contattare il server. Riprova." };
+  }
+}
