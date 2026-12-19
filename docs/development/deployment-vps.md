@@ -106,11 +106,7 @@ alexviolatto.dev {
 			reverse_proxy 127.0.0.1:10010
 		}
 
-		handle /anime-ranking {
-			redir * /anime-ranking/ 308
-		}
-
-		handle /anime-ranking/* {
+		handle /anime-ranking* {
 			header {
 				Strict-Transport-Security "max-age=31536000; includeSubDomains"
 				Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
