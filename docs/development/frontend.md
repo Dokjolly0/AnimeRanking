@@ -50,7 +50,7 @@ frontend/src/
       page.tsx              # Dashboard collegata a GET /api/v1/dashboard (+1 episodio)
       explore/page.tsx      # Esplora: ricerca paginata + aggiunta rapida anime mancante (proprietario)
       anime/[id]/page.tsx   # scheda anime: dettagli, voto esterno, gestione libreria completa
-      library/page.tsx      # segnaposto (task liste/tracking)
+      library/page.tsx      # Le mie liste: filtri stato/preferiti, paginazione, riepilogo record
       rankings/page.tsx     # segnaposto (task ranking)
       settings/page.tsx     # segnaposto (task impostazioni/export/MFA)
     healthz/route.ts        # health check minimale per Compose
@@ -95,6 +95,13 @@ Collegata a `GET /api/v1/dashboard` (tipi generati): stato di caricamento con sk
   - nota privata (`textarea` max 5000) → `PATCH privateNote`; date inizio/fine → `PATCH startedOn/completedOn`;
   - rimozione in due passaggi (avviso conseguenze + "Confermi: rimuovi" / "Annulla") → `DELETE`.
 - Ogni risposta `200` riallinea lo stato locale (incluso `version`) e riporta un messaggio `role="status"`; `409` mostra il conflitto di versione ("aggiornato in un'altra scheda"), `429`, `400` (messaggio dall'envelope), `403/422` messaggi dedicati in `role="alert"`. Tutte le mutazioni sono disabilitate durante `saving` per evitare doppie richieste; il backend resta l'unica fonte di verità.
+- Verifica del task: `pnpm lint`, `pnpm typecheck`, `pnpm build` verdi.
+
+## Le mie liste (`(app)/library/page.tsx`)
+
+- Carica `GET /api/v1/library?limit=20` con filtri `status` e `favorite` (select "Stato di visione" e "Preferiti"). Il cambio filtro azzera la lista, mostra lo skeleton e richiama l'API; il cursore firmato viene passato com'è e comunque vincolato ai filtri correnti lato backend.
+- Ogni scheda mostra: titolo (link a `/anime/{id}`), badge stato con stile dedicato (non solo colore: testo esplicito), badge "★ Preferito", titolo originale, formato/anno/generi, anteprima nota privata (`line-clamp-2`), progresso `progress/totale ?? "?"`, voto personale o "Non valutato", priorità, date inizio → fine, pulsante "Apri scheda".
+- Stati: caricamento (skeleton + `role="status"`), errore (`role="alert"` con "Riprova" che incrementa `reloadKey`), lista vuota senza filtri (invito a Esplora) e lista vuota con filtri ("Azzera filtri"). "Carica altri titoli" usa `nextCursor` e accoda i risultati; `401` → `/login`.
 - Verifica del task: `pnpm lint`, `pnpm typecheck`, `pnpm build` verdi.
 
 ## Convenzioni UI
