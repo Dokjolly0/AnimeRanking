@@ -12,12 +12,14 @@ from api.library import router as library_router
 from api.me import router as me_router
 from api.rankings import router as rankings_router
 from api.stats import router as stats_router
+from apps.accounts.throttling import DatabaseRateThrottle
 
 api = NinjaAPI(
     title="AnimeRank API",
     version="0.1.0",
     urls_namespace="v1",
     description="API REST interna di AnimeRank.",
+    throttle=DatabaseRateThrottle(scope="user"),
 )
 
 

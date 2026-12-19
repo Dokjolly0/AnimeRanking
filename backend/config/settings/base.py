@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
@@ -31,6 +32,7 @@ INSTALLED_APPS = [
     "allauth.headless",
     "allauth.mfa",
     "allauth.usersessions",
+    "axes",
     "apps.accounts",
     "apps.catalog",
     "apps.library",
@@ -50,6 +52,7 @@ MIDDLEWARE = [
     "allauth.usersessions.middleware.UserSessionsMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "axes.middleware.AxesMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -94,9 +97,27 @@ else:
 AUTH_USER_MODEL = "accounts.User"
 
 AUTHENTICATION_BACKENDS = [
+    "axes.backends.AxesStandaloneBackend",
     "django.contrib.auth.backends.ModelBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
+
+# --- Rate limiting / lockout (ADR-0005) -----------------------------------
+# django-axes: 5 tentativi falliti / 15 minuti per coppia username+IP, lockout 429.
+AXES_ENABLED = True
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_RESET_ON_SUCCESS = True
+AXES_HTTP_RESPONSE_CODE = 429
+AXES_LOCKOUT_CALLABLE = "apps.accounts.lockout.lockout_response"
+AXES_LOCKOUT_MESSAGE = "Troppi tentativi di accesso. Riprova più tardi."
+
+# Throttle Django Ninja persistito su PostgreSQL (apps.accounts.throttling).
+RATE_LIMIT_RATES = {
+    "user": "120/min",  # mutazioni per utente autenticato (o IP se anonimo)
+    "export": "10/hour",  # export JSON per utente
+}
 
 # Sessioni: database, revocabili server-side (ADR-0002).
 SESSION_ENGINE = "django.contrib.sessions.backends.db"

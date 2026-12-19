@@ -6,7 +6,7 @@
 | [0002](0002-auth-sessions-mfa.md) | Autenticazione, sessioni, MFA e logout | Accettata | 2026-12-19 |
 | [0003](0003-native-django-roles.md) | Ruoli e permessi con auth nativa Django | Accettata | 2026-12-19 |
 | [0004](0004-signed-pagination-cursor.md) | Cursore di paginazione keyset firmato | Accettata | 2026-12-19 |
-| [0005](0005-rate-limiting.md) | Rate limiting con contatori su PostgreSQL | Proposta | 2026-12-19 |
+| [0005](0005-rate-limiting.md) | Rate limiting con contatori su PostgreSQL | Accettata | 2026-12-19 |
 | [0006](0006-provider-gate.md) | Gate provider dati esterni | Proposta (gate aperto) | 2026-12-19 |
 
 ## Creare un nuovo ADR

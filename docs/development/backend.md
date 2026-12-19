@@ -68,6 +68,10 @@ Variabili lette da `base.py`: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOW
 
 Stack: Django + `django-allauth` headless (client browser), sessioni DB, CSRF, MFA TOTP. Dettagli, endpoint e flussi in [`docs/development/auth.md`](auth.md). Django Admin è protetto dallo stesso flusso MFA: il login nativo `/admin/login/` è disabilitato/rediretto e `has_permission` richiede `is_staff` + MFA attiva.
 
+## Rate limiting
+
+Login protetto da `django-axes` (5 fallimenti/15 minuti per username+IP, lockout 429 JSON con `Retry-After`) e API protette da throttle Django Ninja persistito su PostgreSQL (`rate_limit_counters`): 120 mutazioni/minuto per utente, export 10/ora. Dettagli, soglie e comandi di cleanup in [`rate-limiting.md`](rate-limiting.md).
+
 ## Ruoli e permessi
 
 Fonte unica: gruppi e permessi nativi Django. Gruppo `Admin` (view/change utenti ordinari), service transazionali per sospensione, riattivazione, cambio accessi ed eliminazione, protezione dell'ultimo Super Admin, restrizioni nel Django Admin. Dettagli in [`docs/development/roles.md`](roles.md).

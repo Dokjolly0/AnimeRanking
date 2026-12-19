@@ -7,6 +7,7 @@ from ninja import Router, Schema
 from ninja.security import SessionAuth
 
 from api.schemas import APISchema
+from apps.accounts.throttling import DatabaseRateThrottle
 from apps.library.export import build_user_export
 
 router = Router(tags=["me"], by_alias=True)
@@ -82,7 +83,12 @@ def get_me(request) -> MeResponse:
     )
 
 
-@router.get("/export", response=ExportPayload, auth=session_auth)
+@router.get(
+    "/export",
+    response=ExportPayload,
+    auth=session_auth,
+    throttle=DatabaseRateThrottle(scope="export", methods=None),
+)
 def export_me(request):
     """Export JSON completo dei propri dati, come download allegato."""
     payload = build_user_export(request.user)

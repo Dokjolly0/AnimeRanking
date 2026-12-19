@@ -47,3 +47,27 @@ class User(AbstractUser):
         if self.is_staff:
             return "Admin"
         return "User"
+
+
+class RateLimitCounter(models.Model):
+    """Contatore fixed-window condiviso su PostgreSQL per il throttle Ninja."""
+
+    scope = models.CharField(max_length=64)
+    subject = models.CharField(max_length=255)
+    window_start = models.DateTimeField()
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "rate_limit_counters"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["scope", "subject", "window_start"],
+                name="uniq_rate_limit_bucket",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["window_start"], name="rate_limit_window_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.scope}:{self.subject}:{self.window_start.isoformat()}:{self.count}"
