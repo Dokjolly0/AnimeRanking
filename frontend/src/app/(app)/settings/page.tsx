@@ -231,7 +231,7 @@ export default function SettingsPage() {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section aria-labelledby="titolo-sicurezza" className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+        <section aria-labelledby="titolo-sicurezza" className="min-w-0 rounded-2xl border border-border bg-surface p-5 sm:p-6">
           <h2 id="titolo-sicurezza" className="text-lg font-semibold">
             Autenticazione a due fattori (MFA)
           </h2>
@@ -279,7 +279,7 @@ export default function SettingsPage() {
                 </a>
                 <div className="mt-3">
                   <p className="text-xs text-muted">Chiave segreta</p>
-                  <code className="mt-1 block overflow-x-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm tracking-wider text-foreground">
+                  <code className="mt-1 block max-w-full overflow-x-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm tracking-wider text-foreground">
                     {totp.secret}
                   </code>
                 </div>
@@ -315,7 +315,7 @@ export default function SettingsPage() {
           )}
         </section>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <section aria-labelledby="titolo-dati" className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
             <h2 id="titolo-dati" className="text-lg font-semibold">
               I tuoi dati

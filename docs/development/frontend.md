@@ -123,6 +123,10 @@ Collegata a `GET /api/v1/dashboard` (tipi generati): stato di caricamento con sk
 - **Sessioni e dispositivi:** "Esci da tutti i dispositivi" in due passaggi (avviso: viene chiusa anche la sessione corrente + "Confermi: esci da tutti"/"Annulla") → `POST /api/v1/auth/logout-all` con CSRF → `/login`. Il logout singolo resta nella sidebar (`Esci`, solo sessione corrente).
 - Verifica del task: `pnpm lint`, `pnpm typecheck`, `pnpm build` verdi.
 
+## E2E Playwright (`frontend/e2e/`)
+
+Configurazione in `frontend/playwright.config.ts` (Chromium, un worker, `webServer` backend + frontend, trace/screenshot su failure) e test `e2e/tracker-flow.spec.ts`: flusso completo proprietario con MFA/export/logout-all e smoke mobile 360×800 per utente ordinario. Comandi e dettagli in [`e2e.md`](e2e.md).
+
 ## Convenzioni UI
 
 - Tema scuro di default (token `--background`, `--surface`, `--surface-strong`, `--border`, `--foreground`, `--muted`, `--accent`, `--accent-strong`, `--success` in `globals.css`); testi in italiano, `lang="it"`.
@@ -132,7 +136,8 @@ Collegata a `GET /api/v1/dashboard` (tipi generati): stato di caricamento con sk
 
 ## Test e verifiche
 
-In questo task non sono ancora presenti test Playwright: la verifica è composta da `pnpm lint`, `pnpm typecheck` e `pnpm build` (tutte verdi) e dal controllo del contratto `pnpm check:api`. I test end-to-end del flusso login/MFA/dashboard verranno introdotti insieme alla configurazione Playwright e all'ambiente Django di test.
+- **Statici:** `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm check:api` (tutti verdi).
+- **E2E Playwright:** `pnpm test:e2e` avvia backend Django E2E (SQLite seed) e Next dev e verifica il flusso completo login/MFA/Esplora/scheda/libreria/dashboard/ranking/export/logout-all + smoke mobile 360 px senza overflow. Dettagli, setup e limiti in [`e2e.md`](e2e.md).
 
 ## Note
 
