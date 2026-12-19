@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+from datetime import date, datetime
+
+from django.http import JsonResponse
 from ninja import Router, Schema
 from ninja.security import SessionAuth
 
-router = Router(tags=["me"])
+from api.schemas import APISchema
+from apps.library.export import build_user_export
+
+router = Router(tags=["me"], by_alias=True)
 session_auth = SessionAuth()
 
 
@@ -16,6 +22,49 @@ class MeResponse(Schema):
     status: str
     locale: str
     timezone: str
+
+
+class ExportExternalRef(APISchema):
+    provider: str
+    external_id: str
+    source_url: str | None = None
+
+
+class ExportAnimeRef(APISchema):
+    internal_id: int
+    external_refs: list[ExportExternalRef]
+
+
+class ExportEntry(APISchema):
+    anime_ref: ExportAnimeRef
+    title: str
+    title_original: str
+    status: str
+    progress: int
+    score: float | None = None
+    started_on: date | None = None
+    completed_on: date | None = None
+    favorite: bool
+    priority: str
+    private_note: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class ExportUser(APISchema):
+    id: int
+    username: str
+    email: str
+    display_name: str
+    locale: str
+    timezone: str
+
+
+class ExportPayload(APISchema):
+    schema_version: int
+    exported_at: datetime
+    user: ExportUser
+    entries: list[ExportEntry]
 
 
 @router.get("", response=MeResponse, auth=session_auth)
@@ -31,3 +80,16 @@ def get_me(request) -> MeResponse:
         locale=user.locale,
         timezone=user.timezone,
     )
+
+
+@router.get("/export", response=ExportPayload, auth=session_auth)
+def export_me(request):
+    """Export JSON completo dei propri dati, come download allegato."""
+    payload = build_user_export(request.user)
+    response = JsonResponse(
+        payload,
+        json_dumps_params={"ensure_ascii": False, "indent": 2},
+    )
+    response["Content-Disposition"] = 'attachment; filename="animerank-export.json"'
+    response["Cache-Control"] = "private, no-store"
+    return response

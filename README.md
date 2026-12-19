@@ -36,6 +36,7 @@ anime-rank/
 - [`docs/development/providers.md`](docs/development/providers.md) — contratto provider, `FakeProvider`, punteggi esterni normalizzati e stato del gate
 - [`docs/development/library.md`](docs/development/library.md) — tracker personale, progresso atomico/idempotente, voto in decimi, versione ottimistica e lista con cursore firmato
 - [`docs/development/rankings.md`](docs/development/rankings.md) — ranking personale ed esterno, filtri AND/OR, tie-break deterministici, cursore firmato e scope
+- [`docs/development/export.md`](docs/development/export.md) — export JSON versionato dei dati personali, schema e isolamento
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend
 - [`docs/development/deployment.md`](docs/development/deployment.md) — Docker Compose, Caddy, variabili d'ambiente e avvio
 - [`plan.md`](plan.md) — specifica completa
