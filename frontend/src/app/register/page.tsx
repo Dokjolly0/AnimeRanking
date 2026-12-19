@@ -1,11 +1,21 @@
+import { Suspense } from "react";
+
 import { RegisterForm } from "./register-form";
 
-export default async function RegisterPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ invite?: string | string[] }>;
-}) {
-  const params = await searchParams;
-  const rawToken = Array.isArray(params.invite) ? params.invite[0] : params.invite;
-  return <RegisterForm initialToken={rawToken ?? ""} />;
+function RegisterFallback() {
+  return (
+    <main className="flex min-h-screen flex-1 items-center justify-center px-4 py-10">
+      <p role="status" className="text-sm text-muted">
+        Caricamento del modulo di registrazione…
+      </p>
+    </main>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<RegisterFallback />}>
+      <RegisterForm />
+    </Suspense>
+  );
 }

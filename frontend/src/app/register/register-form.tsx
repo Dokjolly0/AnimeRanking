@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -18,8 +19,9 @@ function readErrorMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
-export function RegisterForm({ initialToken }: { initialToken: string }) {
-  const [token, setToken] = useState(initialToken);
+export function RegisterForm() {
+  const searchParams = useSearchParams();
+  const [token, setToken] = useState(() => searchParams.get("invite") ?? "");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");

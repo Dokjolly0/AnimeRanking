@@ -129,12 +129,9 @@ def list_invites(actor) -> list[Invite]:
 @transaction.atomic
 def revoke_invite(actor, invite_id: int) -> Invite:
     _require_invite_manager(actor)
-    invite = (
-        Invite.objects.select_for_update()
-        .select_related("created_by", "redeemed_by")
-        .filter(pk=invite_id)
-        .first()
-    )
+    # Lock solo la riga Invite: select_related su FK nullable produrrebbe un
+    # outer join non compatibile con FOR UPDATE su PostgreSQL.
+    invite = Invite.objects.select_for_update().filter(pk=invite_id).first()
     if invite is None:
         raise InviteNotFoundError("Invito non trovato.")
     if invite.redeemed_at is not None:
@@ -148,7 +145,7 @@ def revoke_invite(actor, invite_id: int) -> Invite:
             target_type="invite",
             target_id=invite.pk,
         )
-    return invite
+    return Invite.objects.select_related("created_by", "redeemed_by").get(pk=invite.pk)
 
 
 @transaction.atomic
