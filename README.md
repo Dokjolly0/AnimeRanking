@@ -32,6 +32,7 @@ anime-rank/
 - [`docs/development/backend.md`](docs/development/backend.md) — setup e test backend
 - [`docs/development/auth.md`](docs/development/auth.md) — autenticazione, sessioni, MFA, logout e protezione Django Admin
 - [`docs/development/roles.md`](docs/development/roles.md) — ruoli nativi Django, service di gestione utenti e protezione ultimo Super Admin
+- [`docs/development/catalog.md`](docs/development/catalog.md) — catalogo manuale, normalizzazione titoli, ricerca con cursore firmato e aggiunta rapida
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend
 - [`docs/development/deployment.md`](docs/development/deployment.md) — Docker Compose, Caddy, variabili d'ambiente e avvio
 - [`plan.md`](plan.md) — specifica completa

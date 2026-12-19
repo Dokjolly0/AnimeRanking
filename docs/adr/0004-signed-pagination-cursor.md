@@ -3,6 +3,7 @@
 - **Stato:** Accettata
 - **Data:** 2026-12-19
 - **Decisione collegata:** §16.1, §16.3 di [`plan.md`](../../plan.md)
+- **Esito implementazione:** utility `api/cursor.py` (`django.core.signing` + salt dedicato); usata dalla ricerca catalogo con envelope `INVALID_CURSOR`; test di manomissione e riuso con query diversa in `backend/tests/test_catalog.py`. Da riusare per ranking e liste personali.
 
 ## Contesto
 
