@@ -6,6 +6,7 @@ import { FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { getCsrfToken } from "@/lib/api/auth";
+import { withBasePath } from "@/lib/base-path";
 
 const inputClass =
   "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong";
@@ -40,7 +41,7 @@ export function RegisterForm() {
     setSubmitting(true);
     try {
       const csrfToken = await getCsrfToken();
-      const response = await fetch("/api/v1/invites/redeem", {
+      const response = await fetch(withBasePath("/api/v1/invites/redeem"), {
         method: "POST",
         credentials: "include",
         headers: {

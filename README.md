@@ -55,6 +55,7 @@ anime-rank/
 - [`docs/development/community-privacy.md`](docs/development/community-privacy.md) — privacy per sezione, amicizie, blocchi e profilo condiviso autorizzato (v0.4)
 - [`docs/development/community-v05.md`](docs/development/community-v05.md) — voti amici e ranking, confronto/affinità, aggregato community con consenso e soglia, segnalazioni e moderazione (v0.5)
 - [`docs/development/admin-dashboard.md`](docs/development/admin-dashboard.md) — dashboard Django Admin e registro stato backup/restore-check (v1.0)
+- [`docs/development/deployment-vps.md`](docs/development/deployment-vps.md) — hosting su VPS con Caddy dell'host e sottopercorso (es. `https://alexviolatto.dev/anime-ranking/`)
 - [`docs/operations/backup.md`](docs/operations/backup.md) — backup PostgreSQL cifrato, gestione chiave, restore-check su database isolato
 - [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) — manutenzione, troubleshooting e recovery
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend

@@ -17,6 +17,7 @@ class DeploymentFilesTests(unittest.TestCase):
     def test_required_deployment_files_exist(self) -> None:
         for relative in (
             "compose.yaml",
+            "compose.vps.yaml",
             "Caddyfile",
             ".env.example",
             "backend/Dockerfile",
@@ -79,6 +80,7 @@ class DeploymentFilesTests(unittest.TestCase):
         for required in (
             "APP_DOMAIN=",
             "APP_BASE_URL=",
+            "APP_BASE_PATH=",
             "DJANGO_SECRET_KEY=",
             "DJANGO_ALLOWED_HOSTS=",
             "POSTGRES_DB=",
@@ -87,6 +89,7 @@ class DeploymentFilesTests(unittest.TestCase):
             "CATALOG_API_KEY=",
             "INTERNAL_API_URL=",
             "NEXT_PUBLIC_APP_BASE_URL=",
+            "NEXT_PUBLIC_BASE_PATH=",
         ):
             self.assertIn(required, env, f"Variabile mancante in .env.example: {required}")
 
@@ -96,6 +99,16 @@ class DeploymentFilesTests(unittest.TestCase):
             )
             self.assertIsNotNone(line, sensitive)
             self.assertEqual(line.strip(), f"{sensitive}=", f"{sensitive} deve essere vuota")
+
+    def test_vps_override_uses_host_caddy_and_loopback_ports(self) -> None:
+        override = read("compose.vps.yaml")
+        self.assertIn('profiles: ["internal-caddy"]', override)
+        self.assertIn("127.0.0.1:${API_HOST_PORT:-10010}:8000", override)
+        self.assertIn("127.0.0.1:${WEB_HOST_PORT:-10011}:3000", override)
+        self.assertIn("NEXT_PUBLIC_BASE_PATH", read("frontend/Dockerfile"))
+        self.assertIn("NEXT_PUBLIC_BASE_PATH", read("compose.yaml"))
+        self.assertIn("APP_BASE_PATH", read(".env.example"))
+        self.assertIn("FORCE_SCRIPT_NAME", read("backend/config/settings/prod.py"))
 
     def test_frontend_health_route_is_minimal(self) -> None:
         route = read("frontend/src/app/healthz/route.ts")

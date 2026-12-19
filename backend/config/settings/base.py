@@ -177,6 +177,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # I segreti applicativi/configurazione provider vanno solo lato server.
 APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://localhost:8000").rstrip("/")
+APP_BASE_PATH = os.environ.get("APP_BASE_PATH", "").strip().rstrip("/")
 CATALOG_PROVIDER = os.environ.get("CATALOG_PROVIDER", "manual")
 REGISTRATION_MODE = os.environ.get("REGISTRATION_MODE", "private")
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "info")

@@ -5,7 +5,7 @@ Questa cartella raccoglie la documentazione operativa e le decisioni architettur
 ## Struttura
 
 - [`adr/`](adr/README.md) — Architecture Decision Records: decisioni accettate, proposte e sostituzioni.
-- `development/` — guide di sviluppo, test e convenzioni: backend, frontend, auth, ruoli, catalogo, provider, library, ranking, export, dashboard/stats, rate limiting, contratto OpenAPI, E2E Playwright (`e2e.md`), integrazione continua e PostgreSQL reale (`ci.md`), deployment; funzionalità v0.2+ (`secondary-ratings.md`, `personal-tags.md`, `reviews.md`, `collections.md`, `advanced-stats.md`, `import-export.md`, `watch-cycles.md`, `rankings-community-sources.md`, `ops-configuration.md`, `invites.md`, `community-privacy.md`, `community-v05.md`, `admin-dashboard.md`).
+- `development/` — guide di sviluppo, test e convenzioni: backend, frontend, auth, ruoli, catalogo, provider, library, ranking, export, dashboard/stats, rate limiting, contratto OpenAPI, E2E Playwright (`e2e.md`), integrazione continua e PostgreSQL reale (`ci.md`), deployment; funzionalità v0.2+ (`secondary-ratings.md`, `personal-tags.md`, `reviews.md`, `collections.md`, `advanced-stats.md`, `import-export.md`, `watch-cycles.md`, `rankings-community-sources.md`, `ops-configuration.md`, `invites.md`, `community-privacy.md`, `community-v05.md`, `admin-dashboard.md`, `deployment-vps.md`).
 - `operations/` — procedure operative: [`backup.md`](operations/backup.md) (backup cifrato, chiave separata, restore-check su DB isolato), [`troubleshooting.md`](operations/troubleshooting.md) (manutenzione, troubleshooting e recovery).
 
 ## Processo ADR

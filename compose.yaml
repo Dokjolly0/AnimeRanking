@@ -53,12 +53,15 @@ services:
   web:
     build:
       context: ./frontend
+      args:
+        NEXT_PUBLIC_BASE_PATH: ${APP_BASE_PATH:-}
     restart: unless-stopped
     env_file:
       - path: .env
         required: false
     environment:
       INTERNAL_API_URL: http://api:8000
+      NEXT_PUBLIC_BASE_PATH: ${APP_BASE_PATH:-}
       NEXT_TELEMETRY_DISABLED: "1"
     expose:
       - "3000"
@@ -71,7 +74,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+          "fetch('http://127.0.0.1:3000' + (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
         ]
       interval: 10s
       timeout: 5s

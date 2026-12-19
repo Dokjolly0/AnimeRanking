@@ -12,6 +12,7 @@ import {
   type TotpSetupOutcome,
 } from "@/lib/api/auth";
 import { api, type components } from "@/lib/api/client";
+import { withBasePath } from "@/lib/base-path";
 
 type Me = components["schemas"]["MeResponse"];
 type ImportPreviewOut = components["schemas"]["ImportPreviewOut"];
@@ -245,7 +246,7 @@ export default function SettingsPage() {
     setExportError(null);
     setExportNotice(null);
     try {
-      const response = await fetch("/api/v1/me/export/csv", {
+      const response = await fetch(withBasePath("/api/v1/me/export/csv"), {
         credentials: "include",
         cache: "no-store",
       });
@@ -299,7 +300,7 @@ export default function SettingsPage() {
       const formData = new FormData();
       formData.append("file", importFile);
       formData.append("conflictStrategy", conflictStrategy);
-      const response = await fetch("/api/v1/imports/preview", {
+      const response = await fetch(withBasePath("/api/v1/imports/preview"), {
         method: "POST",
         credentials: "include",
         headers: { "X-CSRFToken": csrfToken },
@@ -340,7 +341,7 @@ export default function SettingsPage() {
       if (importPreview.conflictStrategy === "manual") {
         body.resolutions = importResolutions;
       }
-      const response = await fetch(`/api/v1/imports/${importPreview.id}/commit`, {
+      const response = await fetch(withBasePath(`/api/v1/imports/${importPreview.id}/commit`), {
         method: "POST",
         credentials: "include",
         headers: {

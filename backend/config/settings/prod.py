@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from urllib.parse import urlsplit
 
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
@@ -43,7 +44,20 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_NAME = "__Host-sessionid"
 CSRF_COOKIE_NAME = "__Host-csrftoken"
-CSRF_TRUSTED_ORIGINS = [APP_BASE_URL]
+# APP_BASE_URL può includere un sottopercorso (es. https://dominio/anime-ranking):
+# CSRF_TRUSTED_ORIGINS accetta solo l'origine scheme://host[:port].
+_app_base = urlsplit(APP_BASE_URL)
+CSRF_TRUSTED_ORIGINS = [f"{_app_base.scheme}://{_app_base.netloc}"]
+
+# Prefisso pubblico opzionale quando l'app è ospitata sotto un sottopercorso
+# (Caddy rimuove il prefisso prima di inoltrare ad api; Django genera URL con
+# FORCE_SCRIPT_NAME e serve gli statici sotto lo stesso prefisso).
+APP_BASE_PATH = os.environ.get("APP_BASE_PATH", "").strip().rstrip("/")
+if APP_BASE_PATH and not APP_BASE_PATH.startswith("/"):
+    APP_BASE_PATH = f"/{APP_BASE_PATH}"
+if APP_BASE_PATH:
+    FORCE_SCRIPT_NAME = APP_BASE_PATH
+    STATIC_URL = f"{APP_BASE_PATH}/static/"
 
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True

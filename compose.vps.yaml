@@ -1,0 +1,21 @@
+# Override per VPS con Caddy già installato sull'host (systemd).
+#
+# Uso:
+#   docker compose -f compose.yaml -f compose.vps.yaml up -d --build
+#
+# - Il servizio caddy del progetto viene escluso (profilo non attivo): TLS e
+#   reverse proxy pubblici restano al Caddy dell'host.
+# - api e web pubblicano solo su 127.0.0.1, su porte dedicate, così il Caddy
+#   dell'host può inoltrarvi il traffico senza conflitti con altri progetti.
+# - Le porte sono sovrascrivibili da .env (API_HOST_PORT, WEB_HOST_PORT).
+services:
+  caddy:
+    profiles: ["internal-caddy"]
+
+  api:
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-10010}:8000"
+
+  web:
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-10011}:3000"

@@ -4,7 +4,9 @@
  * generato (vedi docs/development/auth.md): qui sono incapsulati in modo minimale.
  */
 
-const HEADLESS = "/api/v1/auth/browser/v1";
+import { withBasePath } from "@/lib/base-path";
+
+const HEADLESS = withBasePath("/api/v1/auth/browser/v1");
 
 export type AuthOutcome =
   | { status: "ok" }
@@ -12,7 +14,7 @@ export type AuthOutcome =
   | { status: "error"; message: string; retryAfterSeconds?: number };
 
 export async function getCsrfToken(): Promise<string> {
-  const response = await fetch("/api/v1/auth/csrf", {
+  const response = await fetch(withBasePath("/api/v1/auth/csrf"), {
     credentials: "include",
     cache: "no-store",
   });
@@ -116,7 +118,7 @@ export async function verifyMfaCode(code: string): Promise<AuthOutcome> {
 
 async function logoutRequest(path: string): Promise<void> {
   const token = await getCsrfToken();
-  await fetch(path, {
+  await fetch(withBasePath(path), {
     method: "POST",
     credentials: "include",
     cache: "no-store",

@@ -8,6 +8,9 @@ FROM node:24-alpine AS builder
 RUN corepack enable
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+# Prefisso pubblico opzionale (es. /anime-ranking); va noto a build time per Next basePath.
+ARG NEXT_PUBLIC_BASE_PATH=""
+ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN pnpm build

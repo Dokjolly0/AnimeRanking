@@ -6,15 +6,42 @@ import { FormEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api/client";
 import { loginWithPassword, verifyMfaCode } from "@/lib/api/auth";
+import { BASE_PATH, stripBasePath, withBasePath } from "@/lib/base-path";
 
 const inputClass =
   "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong";
 const labelClass = "mb-1.5 block text-sm font-medium text-foreground";
 
-function safeNextPath(): string {
-  if (typeof window === "undefined") return "/";
+type NextTarget = { kind: "app"; path: string } | { kind: "full"; url: string };
+
+function safeNextTarget(): NextTarget {
+  if (typeof window === "undefined") return { kind: "app", path: "/" };
   const candidate = new URLSearchParams(window.location.search).get("next") || "/";
-  return candidate.startsWith("/") && !candidate.startsWith("//") ? candidate : "/";
+  if (!candidate.startsWith("/") || candidate.startsWith("//")) {
+    return { kind: "app", path: "/" };
+  }
+  const adminPrefix = `${BASE_PATH}/admin`;
+  const isAdminPath =
+    candidate === adminPrefix ||
+    candidate.startsWith(`${adminPrefix}/`) ||
+    candidate === "/admin" ||
+    candidate.startsWith("/admin/");
+  if (isAdminPath) {
+    // Django Admin è fuori dal router di Next: serve una navigazione completa
+    // del browser, con il prefisso pubblico una sola volta.
+    const adminPath = candidate.startsWith("/admin") ? candidate : stripBasePath(candidate);
+    return { kind: "full", url: withBasePath(adminPath) };
+  }
+  return { kind: "app", path: stripBasePath(candidate) };
+}
+
+function redirectAfterAuth(router: ReturnType<typeof useRouter>): void {
+  const target = safeNextTarget();
+  if (target.kind === "full") {
+    window.location.assign(target.url);
+    return;
+  }
+  router.replace(target.path);
 }
 
 export default function LoginPage() {
@@ -32,7 +59,7 @@ export default function LoginPage() {
       .GET("/api/v1/me")
       .then(({ response }) => {
         if (active && response.status === 200) {
-          router.replace(safeNextPath());
+          redirectAfterAuth(router);
         }
       })
       .catch(() => undefined);
@@ -52,7 +79,7 @@ export default function LoginPage() {
     const outcome = await loginWithPassword(username.trim(), password);
     setSubmitting(false);
     if (outcome.status === "ok") {
-      router.replace(safeNextPath());
+      redirectAfterAuth(router);
       return;
     }
     if (outcome.status === "mfa_required") {
@@ -76,7 +103,7 @@ export default function LoginPage() {
     const outcome = await verifyMfaCode(code.trim());
     setSubmitting(false);
     if (outcome.status === "ok") {
-      router.replace(safeNextPath());
+      redirectAfterAuth(router);
       return;
     }
     if (outcome.status === "error") {
