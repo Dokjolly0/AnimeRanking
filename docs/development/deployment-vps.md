@@ -21,11 +21,12 @@ L'app supporta un prefisso pubblico configurabile tramite `APP_BASE_PATH` (vuoto
 
 ## Preparazione della VPS
 
-Prerequisiti: Docker + plugin Compose, Caddy systemd già attivo, accesso a GitHub. Scegliere una directory dedicata (es. `/home/ubuntu/anime-ranking`) e porte libere verificate con `ss -ltnp` (nel repository le default sono `10010`/`10011`).
+Prerequisiti: Docker + plugin Compose, Caddy systemd già attivo, accesso a GitHub. Scegliere una directory dedicata (nell'esempio `/projects/AnimeRanking`, la cartella dei progetti dell'host) e porte libere verificate con `ss -ltnp` (nel repository le default sono `10010`/`10011`).
 
 ```bash
-git clone https://github.com/Dokjolly0/AnimeRanking.git ~/anime-ranking
-cd ~/anime-ranking
+sudo git clone https://github.com/Dokjolly0/AnimeRanking.git /projects/AnimeRanking
+sudo chown -R "$USER":"$USER" /projects/AnimeRanking
+cd /projects/AnimeRanking
 cp .env.example .env
 ```
 
@@ -152,7 +153,7 @@ Verificare che il portfolio su `https://alexviolatto.dev/` risponda ancora e che
 ## Primo Super Admin e verifica
 
 ```bash
-cd ~/anime-ranking
+cd /projects/AnimeRanking
 docker compose -f compose.yaml -f compose.vps.yaml exec api python manage.py bootstrap_admin --username <admin> --email <email>
 ```
 
