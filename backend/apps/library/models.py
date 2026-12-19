@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+from django.utils import timezone
+
+
+class UserAnime(models.Model):
+    class Status(models.TextChoices):
+        PLANNING = "PLANNING", "Da guardare"
+        WATCHING = "WATCHING", "In visione"
+        COMPLETED = "COMPLETED", "Completato"
+        PAUSED = "PAUSED", "In pausa"
+        DROPPED = "DROPPED", "Abbandonato"
+
+    class Priority(models.TextChoices):
+        LOW = "LOW", "Bassa"
+        NORMAL = "NORMAL", "Normale"
+        HIGH = "HIGH", "Alta"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="library_entries"
+    )
+    anime = models.ForeignKey(
+        "catalog.Anime", on_delete=models.CASCADE, related_name="user_entries"
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PLANNING, db_index=True
+    )
+    progress = models.PositiveIntegerField(default=0)
+    score_tenths = models.PositiveSmallIntegerField(null=True, blank=True)
+    favorite = models.BooleanField(default=False)
+    priority = models.CharField(
+        max_length=10, choices=Priority.choices, default=Priority.NORMAL
+    )
+    started_on = models.DateField(null=True, blank=True)
+    completed_on = models.DateField(null=True, blank=True)
+    private_note = models.TextField(blank=True)
+    version = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "user_anime"
+        ordering = ["-updated_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "anime"], name="uniq_user_anime"),
+            models.CheckConstraint(
+                condition=Q(score_tenths__isnull=True)
+                | Q(score_tenths__gte=10, score_tenths__lte=100),
+                name="user_anime_score_tenths_10_100",
+            ),
+            models.CheckConstraint(
+                condition=Q(version__gte=1), name="user_anime_version_positive"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "status", "updated_at"], name="user_anime_status_idx"),
+            models.Index(fields=["user", "score_tenths"], name="user_anime_score_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id}:{self.anime_id}:{self.status}:{self.progress}"
+
+
+class IdempotencyKey(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="idempotency_keys"
+    )
+    action_key = models.CharField(max_length=128)
+    request_hash = models.CharField(max_length=64)
+    response_status = models.PositiveSmallIntegerField(null=True, blank=True)
+    response_metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "idempotency_keys"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "action_key"], name="uniq_idempotency_user_action"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["expires_at"], name="idempotency_expires_idx"),
+        ]
+
+    def is_expired(self) -> bool:
+        return self.expires_at <= timezone.now()

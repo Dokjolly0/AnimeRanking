@@ -34,6 +34,7 @@ anime-rank/
 - [`docs/development/roles.md`](docs/development/roles.md) — ruoli nativi Django, service di gestione utenti e protezione ultimo Super Admin
 - [`docs/development/catalog.md`](docs/development/catalog.md) — catalogo manuale, normalizzazione titoli, ricerca con cursore firmato e aggiunta rapida
 - [`docs/development/providers.md`](docs/development/providers.md) — contratto provider, `FakeProvider`, punteggi esterni normalizzati e stato del gate
+- [`docs/development/library.md`](docs/development/library.md) — tracker personale, progresso atomico/idempotente, voto in decimi, versione ottimistica e lista con cursore firmato
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend
 - [`docs/development/deployment.md`](docs/development/deployment.md) — Docker Compose, Caddy, variabili d'ambiente e avvio
 - [`plan.md`](plan.md) — specifica completa

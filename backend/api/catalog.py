@@ -139,7 +139,7 @@ def _genre_list(anime: Anime) -> list[GenreOut]:
     ]
 
 
-def _summary(anime: Anime) -> AnimeSummary:
+def anime_summary(anime: Anime) -> AnimeSummary:
     return AnimeSummary(
         id=anime.pk,
         origin=anime.origin,
@@ -176,7 +176,7 @@ def _external_rating(anime: Anime) -> ExternalRatingOut | None:
 
 def _detail(anime: Anime) -> AnimeDetail:
     return AnimeDetail(
-        **_summary(anime).model_dump(by_alias=False),
+        **anime_summary(anime).model_dump(by_alias=False),
         synopsis=anime.synopsis,
         end_date=anime.end_date,
         duration_minutes=anime.duration_minutes,
@@ -235,7 +235,7 @@ def search_anime(
             salt=SEARCH_CURSOR_SALT,
         )
     return SearchResponse(
-        items=[_summary(anime) for anime in page],
+        items=[anime_summary(anime) for anime in page],
         total=total,
         next_cursor=next_cursor,
     )

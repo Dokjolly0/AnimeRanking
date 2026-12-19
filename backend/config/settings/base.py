@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "allauth.usersessions",
     "apps.accounts",
     "apps.catalog",
+    "apps.library",
 ]
 
 SITE_ID = 1
