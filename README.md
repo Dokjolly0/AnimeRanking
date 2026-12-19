@@ -2,7 +2,7 @@
 
 Anime tracker personale con ranking flessibili — web app self-hosted.
 
-> Stato: implementate **v0.1 (Tracker personale)**, **v0.2 (Valutazioni avanzate)**, **v0.3 (Collezioni, statistiche, import/export CSV, rewatch, ranking community/hidden gems)**, **v0.4 (Inviti, privacy, amicizie, blocchi e profili condivisi)** e **v0.5 (Ranking amici, community interna con consenso/soglia, confronto e moderazione)** secondo [`plan.md`](plan.md) v1.2, con una riserva esplicita: il **gate del provider esterno è ancora aperto** (ADR-0006), quindi ricerca/ranking/voti esterni funzionano solo su catalogo manuale e snapshot locali, non da una fonte esterna autorizzata. Dettagli e limiti in [Stato del progetto e limiti noti](#stato-del-progetto-e-limiti-noti).
+> Stato: implementate **v0.1 (Tracker personale)**, **v0.2 (Valutazioni avanzate)**, **v0.3 (Collezioni, statistiche, import/export CSV, rewatch, ranking community/hidden gems)**, **v0.4 (Inviti, privacy, amicizie, blocchi e profili condivisi)**, **v0.5 (Ranking amici, community interna con consenso/soglia, confronto e moderazione)** e **v1.0 (consolidamento: dashboard admin e registro stato operativo)** secondo [`plan.md`](plan.md) v1.2, con una riserva esplicita: il **gate del provider esterno è ancora aperto** (ADR-0006), quindi ricerca/ranking/voti esterni funzionano solo su catalogo manuale e snapshot locali, non da una fonte esterna autorizzata. Dettagli e limiti in [Stato del progetto e limiti noti](#stato-del-progetto-e-limiti-noti).
 
 ## Stack
 
@@ -54,6 +54,7 @@ anime-rank/
 - [`docs/development/invites.md`](docs/development/invites.md) — inviti monouso, registrazione INVITE_ONLY, permessi, audit e rate limit (v0.4)
 - [`docs/development/community-privacy.md`](docs/development/community-privacy.md) — privacy per sezione, amicizie, blocchi e profilo condiviso autorizzato (v0.4)
 - [`docs/development/community-v05.md`](docs/development/community-v05.md) — voti amici e ranking, confronto/affinità, aggregato community con consenso e soglia, segnalazioni e moderazione (v0.5)
+- [`docs/development/admin-dashboard.md`](docs/development/admin-dashboard.md) — dashboard Django Admin e registro stato backup/restore-check (v1.0)
 - [`docs/operations/backup.md`](docs/operations/backup.md) — backup PostgreSQL cifrato, gestione chiave, restore-check su database isolato
 - [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) — manutenzione, troubleshooting e recovery
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend
@@ -120,11 +121,12 @@ python -m unittest discover -s tests -p "test_*.py"
 - **v0.3:** collezioni personali (ranking manuali con riordino transazionale/versione e filtri dinamici salvati), statistiche avanzate timezone-aware (attività mensile da eventi reali, confronto community, generi qualificati, tempi di completamento), export CSV con neutralizzazione formule e import JSON/CSV in anteprima/conferma con strategie conflitti, cicli di visione/rewatch con storico, ranking differenza community e hidden gems con soglie esplicite.
 - **v0.4:** configurazione piattaforma e audit append-only, inviti monouso con registrazione `INVITE_ONLY`, impostazioni privacy per sezione (default privati, consenso aggregato separato), amicizie con richieste/accettazione/rimozione, blocchi con revoca immediata, ricerca profili opt-in, profilo condiviso filtrato e pagine `/register`, `/community`, `/users/[username]`; E2E social dedicato.
 - **v0.5:** sorgenti ranking `friends` (media semplice dei voti visibili degli amici) e `community` (media semplice con consenso esplicito e soglia 5 contribuenti, gate `feature_flags.community_enabled`), dettaglio voti amici e community nella scheda anime, confronto voti tra utenti con affinità illustrativa (≥5 titoli comuni), segnalazioni di recensioni con moderazione in Django Admin e recensioni nascoste dalla moderazione; test di concorrenza su richieste amicizia opposte e riscatto invito; E2E social esteso.
+- **v1.0 (consolidamento):** dashboard Django Admin con conteggi piattaforma, stato DB, provider/gate, stato community e ultimi esiti backup/restore-check; registro `OpsStatusEvent` e comando `record_ops_status` (solo metadati); documentazione operativa aggiornata; verifica finale completa backend (SQLite + PostgreSQL reale), frontend (lint/typecheck/drift/build), E2E Playwright e CI GitHub Actions.
 
 **Aperto / da completare:**
 
 - **Provider esterno (ADR-0006):** gate aperto, nessuna fonte esterna autorizzata integrata. `FakeProvider` è bloccato in produzione; voti/ranking esterni esistono solo da snapshot nel DB o dati di test. CAT-01/CAT-03 e RANK-03 restano quindi coperti dal fallback manuale, non da un provider reale.
-- **CI GitHub Actions:** workflow configurato e validato nei comandi in locale (suite PostgreSQL reale, Ruff, build, E2E, deploy check); la prima esecuzione sul remoto GitHub va verificata dopo il push.
+- **CI GitHub Actions:** workflow verificato sul remoto: tutti i job (repository tests, backend PostgreSQL reale + concorrenza, frontend lint/typecheck/drift/build, E2E Playwright, build immagini Docker + Compose config) sono verdi sull'ultimo push della v0.5; restano solo avvisi non bloccanti di deprecazione Node 20 per action di terze parti.
 - **Ambiente di produzione:** lo stack Compose è stato avviato con successo in locale (incluso login browser via Caddy e backup/restore reale); restano da provare dominio pubblico con certificato ACME, persistenza volumi tra riavvii, chiave `gpg` e procedure di recovery su host reale.
 - **Accessibilità:** axe (WCAG A/AA) e focus da tastiera verdi sulle schermate principali; non sono stati eseguiti test con screen reader reali né ridimensionamento al 200%.
 - **Fuori perimetro v0.1:** valutazioni secondarie, tag personali, recensioni, ranking manuali, filtri salvati, import/export CSV, amicizie/community, registrazione pubblica e ranking bayesiano non sono attivati.

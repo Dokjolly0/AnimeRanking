@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest
 
 from apps.accounts.admin_site import admin_site
-from apps.ops.models import AppSetting, AuditLog
+from apps.ops.models import AppSetting, AuditLog, OpsStatusEvent
 from apps.ops.services import update_app_settings
 
 
@@ -49,6 +49,25 @@ class AuditLogAdmin(admin.ModelAdmin):
         "request_id",
         "created_at",
     )
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False
+
+    def has_view_permission(self, request: HttpRequest, obj=None) -> bool:
+        return bool(request.user.is_superuser and super().has_view_permission(request, obj))
+
+
+@admin.register(OpsStatusEvent, site=admin_site)
+class OpsStatusEventAdmin(admin.ModelAdmin):
+    list_display = ("kind", "outcome", "occurred_at", "note")
+    list_filter = ("kind", "outcome")
+    readonly_fields = ("kind", "outcome", "occurred_at", "note", "created_at")
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         return False

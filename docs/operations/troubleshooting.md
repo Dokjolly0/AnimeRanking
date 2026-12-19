@@ -27,6 +27,7 @@ python scripts/backup/backup_postgres.py --output-dir <cartella> --encryption ag
 - **Restore-check:** prova trimestrale e prima di rilasci maggiori su database isolato con `scripts/backup/restore_check.py`; registrare report, data e durata.
 - **Aggiornamenti:** backup → `git pull` → `docker compose up -d --build` (l'entrypoint di `api` applica le migrazioni) → `docker compose ps` e verifica health check. Per modifiche di schema incompatibili usare expand/contract.
 - **Log:** `docker compose logs -f api web caddy db`; non contengono password né token (le credenziali non vengono loggate).
+- **Stato operativo nella dashboard admin:** dopo backup/restore-check registrare l'esito con `docker compose exec api python manage.py record_ops_status --kind backup|restore-check --outcome success|failure --note "..."`; `/admin/` (sessione + MFA) mostra conteggi piattaforma, stato DB, provider/gate e ultimi esiti.
 
 ## Troubleshooting
 

@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import Client
 
 from apps.accounts.services import (
     set_user_access,
     suspend_user,
 )
 from apps.catalog.services import create_manual_anime
-from apps.ops.models import AppSetting, AuditLog
+from apps.ops.models import AppSetting, AuditLog, OpsStatusEvent
 from apps.ops.services import (
     OpsError,
     OpsPermissionError,
@@ -128,3 +130,89 @@ def test_account_and_catalog_services_write_audit_without_secrets() -> None:
     access_log = AuditLog.objects.get(action="USER_ACCESS_UPDATED")
     assert access_log.target_id == str(target.pk)
     assert "is_staff" not in access_log.action.lower()
+
+
+def test_ops_status_command_and_admin_dashboard() -> None:
+    import io
+
+    from allauth.mfa.models import Authenticator
+
+    out = io.StringIO()
+    call_command(
+        "record_ops_status",
+        "--kind",
+        "backup",
+        "--outcome",
+        "success",
+        "--note",
+        "dump notturno cifrato",
+        "--occurred-at",
+        "2026-12-19T03:15:00Z",
+        stdout=out,
+    )
+    assert "Backup - Successo" in out.getvalue()
+    call_command(
+        "record_ops_status",
+        "--kind",
+        "restore-check",
+        "--outcome",
+        "failure",
+        "--note",
+        "target non raggiungibile",
+    )
+    assert OpsStatusEvent.objects.count() == 2
+    from django.core.management.base import CommandError
+
+    with pytest.raises(CommandError):
+        call_command(
+            "record_ops_status",
+            "--kind",
+            "backup",
+            "--outcome",
+            "success",
+            "--occurred-at",
+            "non-una-data",
+        )
+    with pytest.raises(CommandError):
+        call_command(
+            "record_ops_status",
+            "--kind",
+            "backup",
+            "--outcome",
+            "success",
+            "--note",
+            "x" * 256,
+        )
+
+    owner = make_user("dashboard_owner", superuser=True)
+    make_user("sospeso")
+    suspended = get_user_model().objects.get(username="sospeso")
+    suspended.status = "SUSPENDED"
+    suspended.is_active = False
+    suspended.save(update_fields=["status", "is_active"])
+    create_manual_anime(
+        actor=owner, title_display="Dashboard Anime", genre_slugs=["romance"]
+    )
+    Authenticator.objects.create(
+        user=owner, type=Authenticator.Type.TOTP, data={"secret": "encrypted-placeholder"}
+    )
+    client = Client()
+    client.force_login(owner)
+    response = client.get("/admin/")
+    assert response.status_code == 200, response.content
+    html = response.content.decode("utf-8")
+    assert "Stato della piattaforma" in html
+    assert "Account attivi" in html
+    assert "Account sospesi" in html
+    assert "Titoli nel catalogo locale" in html
+    assert "operativo" in html
+    assert "dump notturno cifrato" in html
+    assert "target non raggiungibile" in html
+    assert "Gate provider esterno: aperto" in html
+    assert "Community interna: non attiva" in html
+    assert "Dashboard Anime" not in html  # il pannello mostra conteggi, non contenuti personali
+    # Le viste admin di audit/eventi restano in sola lettura.
+    audit_admin = client.get("/admin/ops/auditlog/")
+    assert audit_admin.status_code == 200
+    status_admin = client.get("/admin/ops/opsstatusevent/")
+    assert status_admin.status_code == 200

@@ -55,6 +55,7 @@ python scripts\backup\restore_check.py `
 - **Controlli eseguiti:** conteggi delle tabelle reali `accounts_user`, `anime`, `user_anime`, `anime_titles` (solo lettura, senza esporre contenuti) e integrità: `user_anime` senza utente in `accounts_user`, `user_anime` senza anime, `anime_titles` senza anime, voti `score_tenths` fuori scala 10–100 (tutti devono essere `0`). Il report usa le chiavi brevi `users`, `anime`, `user_anime`, `anime_titles`.
 - **Report JSON** (default `<backup>.restore-check.json` o `--report`): `schemaVersion`, `checkedAt`, `backup`, `target: {host, port, name}` (senza password), `status: "ok" | "failed"`, `checks: [{name, ok, value}]`, `counts`; in caso di errore `error` e codice di uscita `1`.
 - Cadenza suggerita: almeno **trimestrale e prima di ogni rilascio maggiore**; esito, data e durata vanno registrati. Un backup mai ripristinato non è considerato valido.
+- **Registrazione nella dashboard admin:** dopo ogni backup/restore-check registrare l'esito sintetico (senza contenuti) con `docker compose exec api python manage.py record_ops_status --kind backup --outcome success --note "..."` (oppure `--kind restore-check --outcome success|failure`). La dashboard di `/admin/` mostra data, esito e nota degli ultimi eventi.
 - Obiettivi RPO 24 h / RTO 2–4 h da verificare con prova pratica sul proprio host, non garantiti a priori.
 
 ## Verifica eseguita in questo task

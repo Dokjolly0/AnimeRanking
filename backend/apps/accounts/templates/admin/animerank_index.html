@@ -1,0 +1,61 @@
+{% extends "admin/index.html" %}
+
+{% block content %}
+{% if dashboard_stats %}
+<div class="module" style="padding: 16px; margin-bottom: 16px;">
+  <h2 style="margin: 0 0 12px;">Stato della piattaforma</h2>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+    <div style="border: 1px solid var(--hairline-color); border-radius: 8px; padding: 12px;">
+      <div style="font-size: 12px; opacity: .75;">Account attivi</div>
+      <div style="font-size: 22px; font-weight: 600;">{{ dashboard_stats.active_users }}</div>
+    </div>
+    <div style="border: 1px solid var(--hairline-color); border-radius: 8px; padding: 12px;">
+      <div style="font-size: 12px; opacity: .75;">Account sospesi</div>
+      <div style="font-size: 22px; font-weight: 600;">{{ dashboard_stats.suspended_users }}</div>
+    </div>
+    <div style="border: 1px solid var(--hairline-color); border-radius: 8px; padding: 12px;">
+      <div style="font-size: 12px; opacity: .75;">Titoli nel catalogo locale</div>
+      <div style="font-size: 22px; font-weight: 600;">{{ dashboard_stats.catalog_titles }}</div>
+    </div>
+    <div style="border: 1px solid var(--hairline-color); border-radius: 8px; padding: 12px;">
+      <div style="font-size: 12px; opacity: .75;">Stato database</div>
+      <div style="font-size: 16px; font-weight: 600;">{{ dashboard_stats.db_status }}</div>
+    </div>
+    <div style="border: 1px solid var(--hairline-color); border-radius: 8px; padding: 12px;">
+      <div style="font-size: 12px; opacity: .75;">Provider dati</div>
+      <div style="font-size: 16px; font-weight: 600;">{{ dashboard_stats.provider_name }}</div>
+      <div style="font-size: 11px; opacity: .75;">Gate provider esterno: aperto / integrazione esterna non attiva</div>
+    </div>
+    <div style="border: 1px solid var(--hairline-color); border-radius: 8px; padding: 12px;">
+      <div style="font-size: 12px; opacity: .75;">Registrazione / Community</div>
+      <div style="font-size: 14px;">{{ dashboard_stats.registration_mode }}</div>
+      <div style="font-size: 11px; opacity: .75;">Community interna: {% if dashboard_stats.community_enabled %}attiva{% else %}non attiva{% endif %}</div>
+    </div>
+    <div style="border: 1px solid var(--hairline-color); border-radius: 8px; padding: 12px;">
+      <div style="font-size: 12px; opacity: .75;">Ultimo backup</div>
+      {% if dashboard_stats.latest_backup %}
+        <div style="font-size: 14px;">{{ dashboard_stats.latest_backup.occurred_at|date:"Y-m-d H:i" }} — {{ dashboard_stats.latest_backup.get_outcome_display }}</div>
+        {% if dashboard_stats.latest_backup.note %}<div style="font-size: 11px; opacity: .75;">{{ dashboard_stats.latest_backup.note }}</div>{% endif %}
+      {% else %}
+        <div style="font-size: 14px;">Nessun backup registrato</div>
+      {% endif %}
+    </div>
+    <div style="border: 1px solid var(--hairline-color); border-radius: 8px; padding: 12px;">
+      <div style="font-size: 12px; opacity: .75;">Ultima prova di restore</div>
+      {% if dashboard_stats.latest_restore %}
+        <div style="font-size: 14px;">{{ dashboard_stats.latest_restore.occurred_at|date:"Y-m-d H:i" }} — {{ dashboard_stats.latest_restore.get_outcome_display }}</div>
+        {% if dashboard_stats.latest_restore.note %}<div style="font-size: 11px; opacity: .75;">{{ dashboard_stats.latest_restore.note }}</div>{% endif %}
+      {% else %}
+        <div style="font-size: 14px;">Nessuna prova di restore registrata</div>
+      {% endif %}
+    </div>
+    <div style="border: 1px solid var(--hairline-color); border-radius: 8px; padding: 12px;">
+      <div style="font-size: 12px; opacity: .75;">Errori audit registrati</div>
+      <div style="font-size: 22px; font-weight: 600;">{{ dashboard_stats.failed_audit_events }}</div>
+      <div style="font-size: 11px; opacity: .75;">Errori integrazione provider: nessuno (provider non configurato)</div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{{ block.super }}
+{% endblock %}

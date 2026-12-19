@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class AppSetting(models.Model):
@@ -92,3 +93,28 @@ class AuditLog(models.Model):
 
     def __str__(self) -> str:
         return f"{self.action}:{self.target_type}:{self.target_id}:{self.outcome}"
+
+
+class OpsStatusEvent(models.Model):
+    """Esito sintetico di backup/restore-check per la dashboard admin (senza contenuti)."""
+
+    class Kind(models.TextChoices):
+        BACKUP = "BACKUP", "Backup"
+        RESTORE_CHECK = "RESTORE_CHECK", "Prova di restore"
+
+    class Outcome(models.TextChoices):
+        SUCCESS = "SUCCESS", "Successo"
+        FAILURE = "FAILURE", "Fallimento"
+
+    kind = models.CharField(max_length=20, choices=Kind.choices, db_index=True)
+    outcome = models.CharField(max_length=10, choices=Outcome.choices)
+    occurred_at = models.DateTimeField(default=timezone.now)
+    note = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "ops_status_events"
+        ordering = ["-occurred_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.kind}:{self.outcome}:{self.occurred_at.isoformat()}"

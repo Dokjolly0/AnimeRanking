@@ -31,12 +31,63 @@ def is_admin_mfa_verified(request: HttpRequest) -> bool:
 
 
 class AnimeRankAdminSite(AdminSite):
-    site_header = "AnimeRank — Amministrazione"
+    site_header = "AnimeRank - Amministrazione"
     site_title = "AnimeRank Admin"
     index_title = "Amministrazione"
+    index_template = "admin/animerank_index.html"
 
     def has_permission(self, request: HttpRequest) -> bool:
         return is_admin_mfa_verified(request)
+
+    def index(self, request: HttpRequest, extra_context=None):
+        context = dict(extra_context or {})
+        if self.has_permission(request):
+            from django.db import connection
+
+            from apps.accounts.models import User
+            from apps.catalog.models import Anime
+            from apps.ops.models import AuditLog, OpsStatusEvent
+            from apps.ops.services import get_app_settings
+
+            db_status = "non disponibile"
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT 1")
+                    if cursor.fetchone()[0] == 1:
+                        db_status = "operativo"
+            except Exception:  # pragma: no cover - difensivo
+                db_status = "non disponibile"
+            app_settings = get_app_settings()
+            latest_backup = (
+                OpsStatusEvent.objects.filter(kind=OpsStatusEvent.Kind.BACKUP).first()
+            )
+            latest_restore = (
+                OpsStatusEvent.objects.filter(kind=OpsStatusEvent.Kind.RESTORE_CHECK).first()
+            )
+            context.update(
+                {
+                    "dashboard_stats": {
+                        "active_users": User.objects.filter(is_active=True).count(),
+                        "suspended_users": User.objects.filter(
+                            status=User.Status.SUSPENDED
+                        ).count(),
+                        "catalog_titles": Anime.objects.count(),
+                        "db_status": db_status,
+                        "provider_name": app_settings.provider_name,
+                        "registration_mode": app_settings.get_registration_mode_display(),
+                        "community_enabled": bool(
+                            isinstance(app_settings.feature_flags, dict)
+                            and app_settings.feature_flags.get("community_enabled") is True
+                        ),
+                        "failed_audit_events": AuditLog.objects.filter(
+                            outcome=AuditLog.Outcome.FAILURE
+                        ).count(),
+                        "latest_backup": latest_backup,
+                        "latest_restore": latest_restore,
+                    }
+                }
+            )
+        return super().index(request, extra_context=context)
 
     def login(self, request: HttpRequest, extra_context=None):
         """Nessun form nativo: redirige al login dell'app; POST non ammesso."""
