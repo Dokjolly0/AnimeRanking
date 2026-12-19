@@ -1174,6 +1174,13 @@
             "title": "Updatedat",
             "type": "string"
           },
+          "watchCycles": {
+            "items": {
+              "$ref": "#/components/schemas/ExportWatchCycle"
+            },
+            "title": "Watchcycles",
+            "type": "array"
+          },
           "year": {
             "anyOf": [
               {
@@ -1396,6 +1403,49 @@
           "timezone"
         ],
         "title": "ExportUser",
+        "type": "object"
+      },
+      "ExportWatchCycle": {
+        "additionalProperties": false,
+        "properties": {
+          "completedOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedon"
+          },
+          "cycleNumber": {
+            "title": "Cyclenumber",
+            "type": "integer"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "integer"
+          },
+          "startedOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedon"
+          }
+        },
+        "required": [
+          "cycleNumber",
+          "progress"
+        ],
+        "title": "ExportWatchCycle",
         "type": "object"
       },
       "ExternalRatingOut": {
@@ -2556,6 +2606,33 @@
         "title": "ReviewUpdateRequest",
         "type": "object"
       },
+      "RewatchStartRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "startedOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedon"
+          },
+          "version": {
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RewatchStartRequest",
+        "type": "object"
+      },
       "ScoreBucket": {
         "additionalProperties": false,
         "properties": {
@@ -3101,6 +3178,90 @@
         ],
         "title": "Visibility",
         "type": "string"
+      },
+      "WatchCycleOut": {
+        "additionalProperties": false,
+        "properties": {
+          "completedOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedon"
+          },
+          "cycleNumber": {
+            "title": "Cyclenumber",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "integer"
+          },
+          "startedOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedon"
+          }
+        },
+        "required": [
+          "id",
+          "cycleNumber",
+          "progress"
+        ],
+        "title": "WatchCycleOut",
+        "type": "object"
+      },
+      "WatchCyclesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animeId": {
+            "title": "Animeid",
+            "type": "integer"
+          },
+          "currentCycleNumber": {
+            "title": "Currentcyclenumber",
+            "type": "integer"
+          },
+          "cycles": {
+            "items": {
+              "$ref": "#/components/schemas/WatchCycleOut"
+            },
+            "title": "Cycles",
+            "type": "array"
+          },
+          "entry": {
+            "$ref": "#/components/schemas/TrackingOut"
+          },
+          "totalEpisodesWatched": {
+            "title": "Totalepisodeswatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "animeId",
+          "currentCycleNumber",
+          "totalEpisodesWatched",
+          "cycles",
+          "entry"
+        ],
+        "title": "WatchCyclesOut",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -4235,6 +4396,88 @@
           }
         ],
         "summary": "Put Library Entry",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/v1/library/{anime_id}/cycles": {
+      "get": {
+        "operationId": "api_library_get_watch_cycles_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchCyclesOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Watch Cycles View",
+        "tags": [
+          "library"
+        ]
+      },
+      "post": {
+        "operationId": "api_library_start_rewatch_view",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "anime_id",
+            "required": true,
+            "schema": {
+              "title": "Anime Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewatchStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchCyclesOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Start Rewatch View",
         "tags": [
           "library"
         ]

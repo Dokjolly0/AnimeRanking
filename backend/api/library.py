@@ -15,7 +15,7 @@ from api.catalog import AnimeSummary, anime_summary
 from api.cursor import InvalidCursorError, decode_cursor, encode_cursor
 from api.schemas import APISchema
 from apps.catalog.models import Genre
-from apps.library.models import UserAnime
+from apps.library.models import UserAnime, WatchCycle
 from apps.library.services import (
     LibraryError,
     LibraryNotFoundError,
@@ -25,6 +25,7 @@ from apps.library.services import (
     delete_library_entry,
     increment_progress,
     serialize_tracking,
+    start_rewatch,
     update_library_entry,
 )
 from apps.tags.filters import (
@@ -127,6 +128,27 @@ class LibraryListResponse(APISchema):
     next_cursor: str | None = None
 
 
+class WatchCycleOut(APISchema):
+    id: int
+    cycle_number: int
+    progress: int
+    started_on: date | None = None
+    completed_on: date | None = None
+
+
+class WatchCyclesOut(APISchema):
+    anime_id: int
+    current_cycle_number: int
+    total_episodes_watched: int
+    cycles: list[WatchCycleOut]
+    entry: TrackingOut
+
+
+class RewatchStartRequest(APISchema):
+    version: int = Field(ge=1)
+    started_on: date | None = None
+
+
 def _raise_domain_error(exc: LibraryError) -> NoReturn:
     if isinstance(exc, LibraryNotFoundError):
         raise HttpError(404, "Non trovato.")
@@ -218,6 +240,43 @@ def post_progress(request, anime_id: int):
     except LibraryError as exc:
         _raise_domain_error(exc)
     return TrackingOut.model_validate(snapshot)
+
+
+def _watch_cycles_out(entry: UserAnime) -> WatchCyclesOut:
+    cycles = list(
+        WatchCycle.objects.filter(user_anime=entry).order_by("cycle_number", "id")
+    )
+    return WatchCyclesOut(
+        anime_id=entry.anime_id,
+        current_cycle_number=max((cycle.cycle_number for cycle in cycles), default=1),
+        total_episodes_watched=sum(cycle.progress for cycle in cycles),
+        cycles=[WatchCycleOut.model_validate(cycle, from_attributes=True) for cycle in cycles],
+        entry=_tracking(entry),
+    )
+
+
+@router.get("/{anime_id}/cycles", response=WatchCyclesOut, auth=session_auth)
+def get_watch_cycles_view(request, anime_id: int):
+    entry = (
+        UserAnime.objects.filter(user=request.user, anime_id=anime_id).first()
+    )
+    if entry is None:
+        raise HttpError(404, "Non trovato.")
+    return _watch_cycles_out(entry)
+
+
+@router.post("/{anime_id}/cycles", response=WatchCyclesOut, auth=session_auth)
+def start_rewatch_view(request, anime_id: int, payload: RewatchStartRequest):
+    try:
+        entry = start_rewatch(
+            request.user,
+            anime_id,
+            version=payload.version,
+            started_on=payload.started_on,
+        )
+    except LibraryError as exc:
+        _raise_domain_error(exc)
+    return _watch_cycles_out(entry)
 
 
 @router.delete("/{anime_id}", auth=session_auth)

@@ -50,6 +50,13 @@ class ExportSecondaryRating(APISchema):
     score: float
 
 
+class ExportWatchCycle(APISchema):
+    cycle_number: int
+    progress: int
+    started_on: date | None = None
+    completed_on: date | None = None
+
+
 class ExportReview(APISchema):
     body: str
     spoiler: bool
@@ -76,6 +83,7 @@ class ExportEntry(APISchema):
     secondary_ratings: list[ExportSecondaryRating] = Field(default_factory=list)
     secondary_ratings_average: float | None = None
     review: ExportReview | None = None
+    watch_cycles: list[ExportWatchCycle] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 

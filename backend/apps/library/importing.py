@@ -22,7 +22,7 @@ from django.utils import timezone
 from apps.catalog.models import Anime, AnimeExternalRef, AnimeTitle
 from apps.catalog.normalization import normalize_title
 from apps.library.export import CSV_HEADERS
-from apps.library.models import ImportJob, UserAnime
+from apps.library.models import ImportJob, UserAnime, WatchCycle
 from apps.library.services import (
     LibraryError,
     create_library_entry,
@@ -252,6 +252,38 @@ def _parse_review(raw: object) -> dict | None:
     }
 
 
+def _parse_watch_cycles(raw: object) -> list[dict]:
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("watchCycles deve essere una lista non vuota.")
+    if len(raw) > 200:
+        raise ValueError("Troppi cicli di visione (massimo 200).")
+    cycles: list[dict] = []
+    seen: set[int] = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ValueError("Ciascun ciclo di visione deve essere un oggetto.")
+        raw_number = item.get("cycleNumber")
+        if isinstance(raw_number, bool) or raw_number is None:
+            raise ValueError("cycleNumber deve essere un intero positivo.")
+        try:
+            number = int(raw_number)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("cycleNumber deve essere un intero positivo.") from exc
+        if number < 1 or number in seen:
+            raise ValueError("cycleNumber deve essere positivo e univoco.")
+        seen.add(number)
+        cycles.append(
+            {
+                "cycle_number": number,
+                "progress": _parse_progress(item.get("progress", 0)),
+                "started_on": _parse_date_value(item.get("startedOn"), label="startedOn"),
+                "completed_on": _parse_date_value(item.get("completedOn"), label="completedOn"),
+            }
+        )
+    cycles.sort(key=lambda cycle: cycle["cycle_number"])
+    return cycles
+
+
 def _parse_external_refs(raw: object) -> list[dict]:
     if raw is None:
         return []
@@ -338,6 +370,18 @@ def _normalize_json_row(index: int, raw: object) -> dict:
         else None
     )
     review = _parse_review(raw["review"]) if "review" in raw else None
+    watch_cycles = (
+        _parse_watch_cycles(raw["watchCycles"])
+        if "watchCycles" in raw and raw["watchCycles"] is not None
+        else None
+    )
+    if watch_cycles is not None:
+        if "progress" not in fields:
+            raise ValueError("watchCycles richiede il campo progress della riga.")
+        if watch_cycles[-1]["progress"] != fields["progress"]:
+            raise ValueError(
+                "Il progresso del ciclo più recente deve coincidere con progress della riga."
+            )
     return {
         "row": index,
         "title": title,
@@ -346,8 +390,12 @@ def _normalize_json_row(index: int, raw: object) -> dict:
         "match_hints": hints,
         "fields": fields,
         "provided": provided,
+        "tags": tags,
+        "secondary_ratings": secondary,
+        "review": review,
+        "watch_cycles": watch_cycles,
         "errors": [],
-    } | {"tags": tags, "secondary_ratings": secondary, "review": review}
+    }
 
 
 def _parse_csv_rows(text: str) -> tuple[list[dict], dict[str, str]]:
@@ -397,6 +445,7 @@ def _parse_csv_rows(text: str) -> tuple[list[dict], dict[str, str]]:
                 "tags": None,
                 "secondary_ratings": None,
                 "review": None,
+                "watch_cycles": None,
                 "errors": [str(exc)],
             }
         rows.append(row)
@@ -484,6 +533,7 @@ def _normalize_csv_row(index: int, values: dict[str, str]) -> dict:
         "tags": tags,
         "secondary_ratings": secondary,
         "review": review,
+        "watch_cycles": None,
         "errors": [],
     }
 
@@ -553,6 +603,7 @@ def parse_import_content(
                         "tags": None,
                         "secondary_ratings": None,
                         "review": None,
+                        "watch_cycles": None,
                         "errors": [str(exc)],
                     }
                 )
@@ -839,6 +890,30 @@ def _apply_extras(user, row: dict, *, overwrite: bool) -> None:
                 spoiler=bool(review.get("spoiler", False)),
                 visibility=review.get("visibility", Review.Visibility.PRIVATE),
             )
+    watch_cycles = row.get("watch_cycles")
+    if watch_cycles is not None:
+        entry = UserAnime.objects.get(user=user, anime_id=anime_id)
+        WatchCycle.objects.filter(user_anime=entry).delete()
+        WatchCycle.objects.bulk_create(
+            [
+                WatchCycle(
+                    user_anime=entry,
+                    cycle_number=cycle["cycle_number"],
+                    progress=cycle["progress"],
+                    started_on=(
+                        date.fromisoformat(cycle["started_on"])
+                        if cycle.get("started_on")
+                        else None
+                    ),
+                    completed_on=(
+                        date.fromisoformat(cycle["completed_on"])
+                        if cycle.get("completed_on")
+                        else None
+                    ),
+                )
+                for cycle in watch_cycles
+            ]
+        )
 
 
 @transaction.atomic

@@ -12,7 +12,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from apps.catalog.models import Anime
-from apps.library.models import IdempotencyKey, UserActivity, UserAnime
+from apps.library.models import IdempotencyKey, UserActivity, UserAnime, WatchCycle
 
 UNSET = object()
 IDEMPOTENCY_RETENTION = timedelta(hours=24)
@@ -153,6 +153,13 @@ def create_library_entry(
         private_note=note,
         version=1,
     )
+    WatchCycle.objects.create(
+        user_anime=entry,
+        cycle_number=1,
+        progress=entry.progress,
+        started_on=entry.started_on,
+        completed_on=entry.completed_on,
+    )
     UserActivity.objects.create(
         user=user,
         anime=anime,
@@ -160,6 +167,29 @@ def create_library_entry(
         payload_minimal={"status": entry.status},
     )
     return entry, True
+
+
+def sync_current_cycle(entry: UserAnime) -> WatchCycle:
+    """Allinea il ciclo corrente (numero massimo) ai dati del record personale."""
+    cycle = (
+        WatchCycle.objects.select_for_update()
+        .filter(user_anime=entry)
+        .order_by("-cycle_number", "-id")
+        .first()
+    )
+    if cycle is None:
+        return WatchCycle.objects.create(
+            user_anime=entry,
+            cycle_number=1,
+            progress=entry.progress,
+            started_on=entry.started_on,
+            completed_on=entry.completed_on,
+        )
+    cycle.progress = entry.progress
+    cycle.started_on = entry.started_on
+    cycle.completed_on = entry.completed_on
+    cycle.save(update_fields=["progress", "started_on", "completed_on"])
+    return cycle
 
 
 @transaction.atomic
@@ -218,6 +248,7 @@ def update_library_entry(
     entry.version = F("version") + 1
     entry.save()
     entry.refresh_from_db(fields=["version", "updated_at"])
+    sync_current_cycle(entry)
     if entry.status != previous_status:
         UserActivity.objects.create(
             user=user,
@@ -308,6 +339,7 @@ def increment_progress(user, anime_id: int, *, idempotency_key: str) -> dict:
             entry.refresh_from_db(fields=["progress", "version", "updated_at"])
 
             snapshot = serialize_tracking(entry)
+            sync_current_cycle(entry)
             UserActivity.objects.create(
                 user=user,
                 anime=entry.anime,
@@ -330,3 +362,70 @@ def increment_progress(user, anime_id: int, *, idempotency_key: str) -> dict:
         if existing is None:
             raise
         return _replayed_result(existing, request_hash)
+
+
+@transaction.atomic
+def start_rewatch(
+    user,
+    anime_id: int,
+    *,
+    version: int,
+    started_on: date | None = None,
+) -> UserAnime:
+    """Avvia un nuovo ciclo di rewatch su un titolo completato.
+
+    Il progresso del record corrente viene azzerato esplicitamente (0), lo stato
+    passa a WATCHING e il ciclo precedente resta nello storico con il suo
+    progresso. Richiede la versione corrente del record.
+    """
+    entry = (
+        UserAnime.objects.select_for_update()
+        .select_related("anime")
+        .filter(user=user, anime_id=anime_id)
+        .first()
+    )
+    if entry is None:
+        raise LibraryNotFoundError("Record personale non trovato.")
+    if entry.version != version:
+        raise VersionConflictError(entry.version)
+    if entry.status != UserAnime.Status.COMPLETED:
+        raise LibraryValidationError(
+            "Si può iniziare un rewatch solo di un anime già completato."
+        )
+    # Garantisce l'esistenza del ciclo corrente prima di azzerare il record.
+    sync_current_cycle(entry)
+    last_number = (
+        WatchCycle.objects.filter(user_anime=entry)
+        .order_by("-cycle_number")
+        .values_list("cycle_number", flat=True)
+        .first()
+        or 1
+    )
+    new_cycle_number = last_number + 1
+    WatchCycle.objects.create(
+        user_anime=entry,
+        cycle_number=new_cycle_number,
+        progress=0,
+        started_on=started_on,
+        completed_on=None,
+    )
+    entry.status = UserAnime.Status.WATCHING
+    entry.progress = 0
+    entry.started_on = started_on
+    entry.completed_on = None
+    entry.version = F("version") + 1
+    entry.save(
+        update_fields=["status", "progress", "started_on", "completed_on", "version", "updated_at"]
+    )
+    entry.refresh_from_db(fields=["version", "updated_at"])
+    UserActivity.objects.create(
+        user=user,
+        anime=entry.anime,
+        event_type=UserActivity.EventType.STATUS_CHANGED,
+        payload_minimal={
+            "from": UserAnime.Status.COMPLETED,
+            "to": entry.status,
+            "cycle": new_cycle_number,
+        },
+    )
+    return entry

@@ -48,6 +48,7 @@ anime-rank/
 - [`docs/development/collections.md`](docs/development/collections.md) — collezioni personali: ranking manuali, filtri dinamici salvati, versioni e cursori (v0.3)
 - [`docs/development/advanced-stats.md`](docs/development/advanced-stats.md) — statistiche avanzate, eventi di attività, confronto community e pagina `/stats` (v0.3)
 - [`docs/development/import-export.md`](docs/development/import-export.md) — export CSV con neutralizzazione formule e import JSON/CSV in anteprima/conferma (v0.3)
+- [`docs/development/watch-cycles.md`](docs/development/watch-cycles.md) — cicli di visione e rewatch con storico, statistiche aggregate ed export/import (v0.3)
 - [`docs/operations/backup.md`](docs/operations/backup.md) — backup PostgreSQL cifrato, gestione chiave, restore-check su database isolato
 - [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) — manutenzione, troubleshooting e recovery
 - [`docs/development/frontend.md`](docs/development/frontend.md) — setup, comandi e convenzioni frontend

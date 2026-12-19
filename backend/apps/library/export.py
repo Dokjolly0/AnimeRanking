@@ -105,6 +105,7 @@ def build_user_export(user) -> dict:
             "tags__personal_tag",
             "secondary_ratings__criterion",
             "review",
+            "cycles",
         )
         .order_by("created_at", "id")
     )
@@ -178,6 +179,19 @@ def build_user_export(user) -> dict:
                 "secondaryRatings": secondary_ratings,
                 "secondaryRatingsAverage": compute_average(secondary_rows),
                 "review": exported_review,
+                "watchCycles": [
+                    {
+                        "cycleNumber": cycle.cycle_number,
+                        "progress": cycle.progress,
+                        "startedOn": cycle.started_on.isoformat() if cycle.started_on else None,
+                        "completedOn": (
+                            cycle.completed_on.isoformat() if cycle.completed_on else None
+                        ),
+                    }
+                    for cycle in sorted(
+                        entry.cycles.all(), key=lambda row: row.cycle_number
+                    )
+                ],
                 "createdAt": entry.created_at.isoformat(),
                 "updatedAt": entry.updated_at.isoformat(),
             }

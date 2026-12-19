@@ -64,6 +64,41 @@ class UserAnime(models.Model):
         return f"{self.user_id}:{self.anime_id}:{self.status}:{self.progress}"
 
 
+class WatchCycle(models.Model):
+    """Ciclo di visione del record personale (v0.3, rewatch opzionale).
+
+    Il ciclo con ``cycle_number`` massimo rappresenta il ciclo corrente e
+    rispecchia ``UserAnime.progress``; i cicli precedenti conservano lo storico.
+    """
+
+    user_anime = models.ForeignKey(
+        UserAnime, on_delete=models.CASCADE, related_name="cycles"
+    )
+    cycle_number = models.PositiveIntegerField()
+    progress = models.PositiveIntegerField(default=0)
+    started_on = models.DateField(null=True, blank=True)
+    completed_on = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "watch_cycles"
+        ordering = ["cycle_number", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user_anime", "cycle_number"], name="uniq_watch_cycle_number"
+            ),
+            models.CheckConstraint(
+                condition=Q(progress__gte=0), name="watch_cycle_progress_non_negative"
+            ),
+            models.CheckConstraint(
+                condition=Q(cycle_number__gte=1), name="watch_cycle_number_positive"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_anime_id}:c{self.cycle_number}:{self.progress}"
+
+
 class IdempotencyKey(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="idempotency_keys"

@@ -38,8 +38,9 @@ async function freshTotp(secret: string): Promise<string> {
   // il click potrebbe avvenire nella finestra successiva e fallire a caso.
   const windowMs = 30_000;
   const remaining = windowMs - (Date.now() % windowMs);
-  if (remaining < 6_000) {
-    await new Promise((resolve) => setTimeout(resolve, remaining + 300));
+  // Almeno 15 s di validità residua: copre hydration, fill, click e latenza CI.
+  if (remaining < 15_000) {
+    await new Promise((resolve) => setTimeout(resolve, remaining + 500));
   }
   return generateTotp(secret);
 }
@@ -107,6 +108,8 @@ test("flusso completo owner: guardia, login, Esplora, tracker, dashboard, librer
   await expect(page.getByText("1/12")).toBeVisible();
   await page.getByRole("button", { name: "+1 episodio" }).click();
   await expect(page.getByText("2/12")).toBeVisible();
+  await expect(page.getByText("Ciclo corrente", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 episodi in tutti i cicli")).toBeVisible();
 
   await page.getByLabel("Voto personale (1–10, facoltativo)").fill("9,5");
   await page.getByRole("button", { name: "Salva voto" }).click();

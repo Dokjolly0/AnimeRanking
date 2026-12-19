@@ -22,7 +22,7 @@ Implementazione di `plan.md` §10.2 (STAT-01) e delle metriche avanzate di `GET 
 | `averageCompletionDays` | Media (half-up 2 decimali) di `completed_on − started_on` in giorni per i record con entrambe le date valide; `null` se nessun campione; `completionSamples` = numero campioni. |
 | `completionSamples` | Numero di record con entrambe le date usati per la media. |
 
-Il tempo stimato (`estimatedMinutes`) resta `progresso × durata nota`; i titoli senza durata sono esclusi e conteggiati in `entriesWithoutDuration`. Tutti i calcoli sono eseguiti dal backend sui soli dati dell'utente; nessun dato di altri utenti entra in statistiche o confronti.
+Con i cicli di visione tracciati (`watch_cycles`, v0.3), `episodesWatched` e `estimatedMinutes` sono la somma dei progressi di **tutti i cicli** del record (inclusi i rewatch); per dati legacy senza righe ciclo si usa il progresso corrente. Il tempo stimato resta `progresso complessivo × durata nota`; i titoli senza durata sono esclusi e conteggiati in `entriesWithoutDuration` se il progresso complessivo è > 0. Tutti i calcoli sono eseguiti dal backend sui soli dati dell'utente; nessun dato di altri utenti entra in statistiche o confronti.
 
 ## UI (`/stats`)
 

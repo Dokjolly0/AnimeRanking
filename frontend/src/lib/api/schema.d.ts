@@ -382,6 +382,24 @@ export interface paths {
         patch: operations["api_library_patch_library_entry"];
         trace?: never;
     };
+    "/api/v1/library/{anime_id}/cycles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Watch Cycles View */
+        get: operations["api_library_get_watch_cycles_view"];
+        put?: never;
+        /** Start Rewatch View */
+        post: operations["api_library_start_rewatch_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library/{anime_id}/progress": {
         parameters: {
             query?: never;
@@ -979,6 +997,8 @@ export interface components {
              * Format: date-time
              */
             updatedAt: string;
+            /** Watchcycles */
+            watchCycles?: components["schemas"]["ExportWatchCycle"][];
             /** Year */
             year?: number | null;
         };
@@ -1059,6 +1079,17 @@ export interface components {
             timezone: string;
             /** Username */
             username: string;
+        };
+        /** ExportWatchCycle */
+        ExportWatchCycle: {
+            /** Completedon */
+            completedOn?: string | null;
+            /** Cyclenumber */
+            cycleNumber: number;
+            /** Progress */
+            progress: number;
+            /** Startedon */
+            startedOn?: string | null;
         };
         /** ExternalRatingOut */
         ExternalRatingOut: {
@@ -1443,6 +1474,13 @@ export interface components {
             /** @default PRIVATE */
             visibility: components["schemas"]["Visibility"];
         };
+        /** RewatchStartRequest */
+        RewatchStartRequest: {
+            /** Startedon */
+            startedOn?: string | null;
+            /** Version */
+            version: number;
+        };
         /** ScoreBucket */
         ScoreBucket: {
             /** Count */
@@ -1643,6 +1681,31 @@ export interface components {
          * @enum {string}
          */
         Visibility: "PRIVATE" | "FRIENDS" | "PUBLIC";
+        /** WatchCycleOut */
+        WatchCycleOut: {
+            /** Completedon */
+            completedOn?: string | null;
+            /** Cyclenumber */
+            cycleNumber: number;
+            /** Id */
+            id: number;
+            /** Progress */
+            progress: number;
+            /** Startedon */
+            startedOn?: string | null;
+        };
+        /** WatchCyclesOut */
+        WatchCyclesOut: {
+            /** Animeid */
+            animeId: number;
+            /** Currentcyclenumber */
+            currentCycleNumber: number;
+            /** Cycles */
+            cycles: components["schemas"]["WatchCycleOut"][];
+            entry: components["schemas"]["TrackingOut"];
+            /** Totalepisodeswatched */
+            totalEpisodesWatched: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -2285,6 +2348,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackingOut"];
+                };
+            };
+        };
+    };
+    api_library_get_watch_cycles_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchCyclesOut"];
+                };
+            };
+        };
+    };
+    api_library_start_rewatch_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anime_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewatchStartRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchCyclesOut"];
                 };
             };
         };

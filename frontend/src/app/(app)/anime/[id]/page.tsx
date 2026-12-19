@@ -15,6 +15,7 @@ type SecondaryRatingsOut = components["schemas"]["SecondaryRatingsOut"];
 type TagOut = components["schemas"]["TagOut"];
 type ReviewOut = components["schemas"]["ReviewOut"];
 type ReviewVisibility = "PRIVATE" | "FRIENDS" | "PUBLIC";
+type WatchCyclesOut = components["schemas"]["WatchCyclesOut"];
 type AnimeStatus = components["schemas"]["Status"];
 type Priority = components["schemas"]["Priority"];
 
@@ -93,6 +94,8 @@ export default function AnimeDetailPage() {
   const [reviewBody, setReviewBody] = useState("");
   const [reviewSpoiler, setReviewSpoiler] = useState(false);
   const [reviewVisibility, setReviewVisibility] = useState<ReviewVisibility>("PRIVATE");
+  const [watchCycles, setWatchCycles] = useState<WatchCyclesOut | null>(null);
+  const [confirmRewatch, setConfirmRewatch] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -149,6 +152,18 @@ export default function AnimeDetailPage() {
     }
   }
 
+  async function refreshWatchCycles() {
+    const result = await api.GET("/api/v1/library/{anime_id}/cycles", {
+      params: { path: { anime_id: animeId } },
+    });
+    if (result.response.status === 200 && result.data) {
+      setWatchCycles(result.data);
+    } else if (result.response.status === 404) {
+      setWatchCycles(null);
+      setConfirmRewatch(false);
+    }
+  }
+
   useEffect(() => {
     if (!validId) return;
     let active = true;
@@ -161,6 +176,7 @@ export default function AnimeDetailPage() {
       api.GET("/api/v1/tags"),
       api.GET("/api/v1/library/{anime_id}/tags", { params: { path: { anime_id: animeId } } }),
       api.GET("/api/v1/library/{anime_id}/review", { params: { path: { anime_id: animeId } } }),
+      api.GET("/api/v1/library/{anime_id}/cycles", { params: { path: { anime_id: animeId } } }),
     ])
       .then(
         ([
@@ -170,9 +186,13 @@ export default function AnimeDetailPage() {
           tagsResult,
           entryTagsResult,
           reviewResult,
+          cyclesResult,
         ]) => {
         if (!active) return;
         applyReview(reviewResult.response.status === 200 && reviewResult.data ? reviewResult.data : null);
+        setWatchCycles(
+          cyclesResult.response.status === 200 && cyclesResult.data ? cyclesResult.data : null,
+        );
         if (tagsResult.response.status === 200 && tagsResult.data) {
           setAllTags(tagsResult.data);
         }
@@ -255,6 +275,7 @@ export default function AnimeDetailPage() {
       if ((response.status === 200 || response.status === 201) && data) {
         applyEntry(data);
         await refreshSecondaryRatings();
+        await refreshWatchCycles();
         setNotice("Aggiunto alla watchlist come «Da guardare».");
         return;
       }
@@ -283,6 +304,7 @@ export default function AnimeDetailPage() {
       });
       if (response.status === 200 && data) {
         applyEntry(data);
+        await refreshWatchCycles();
         setNotice(successMessage);
         return;
       }
@@ -313,6 +335,7 @@ export default function AnimeDetailPage() {
       );
       if (response.status === 200 && data) {
         applyEntry(data);
+        await refreshWatchCycles();
         setNotice("Progresso aggiornato.");
         return;
       }
@@ -365,6 +388,8 @@ export default function AnimeDetailPage() {
         applyEntry(null);
         applySecondary(null);
         applyReview(null);
+        setWatchCycles(null);
+        setConfirmRewatch(false);
         setEntryTagIds([]);
         setConfirmDelete(false);
         setNotice("Rimosso dalla libreria.");
@@ -457,6 +482,33 @@ export default function AnimeDetailPage() {
         return;
       }
       setActionError("Impossibile eliminare il tag.");
+    } catch {
+      setActionError("Impossibile contattare il server. Riprova.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleStartRewatch() {
+    if (!entry) return;
+    setSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const csrfToken = await getCsrfToken();
+      const { data, response, error } = await api.POST("/api/v1/library/{anime_id}/cycles", {
+        params: { path: { anime_id: animeId } },
+        body: { version: entry.version },
+        headers: { "X-CSRFToken": csrfToken },
+      });
+      if (response.status === 200 && data) {
+        setWatchCycles(data);
+        applyEntry(data.entry);
+        setConfirmRewatch(false);
+        setNotice("Rewatch iniziato: nuovo ciclo da 0, lo storico resta disponibile.");
+        return;
+      }
+      setActionError(mapFailure(response.status, error, "Impossibile iniziare il rewatch."));
     } catch {
       setActionError("Impossibile contattare il server. Riprova.");
     } finally {
@@ -919,6 +971,90 @@ export default function AnimeDetailPage() {
                     Salva nota
                   </Button>
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-background/40 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold">Cicli di visione (rewatch)</h3>
+                    <p className="mt-1 text-xs text-muted">
+                      Il ciclo corrente è allineato al progresso del record; i cicli precedenti restano nello storico e contribuiscono agli episodi complessivi.
+                    </p>
+                  </div>
+                  {watchCycles ? (
+                    <p className="text-xs text-muted" aria-live="polite">
+                      {watchCycles.totalEpisodesWatched} episodi in tutti i cicli
+                    </p>
+                  ) : null}
+                </div>
+                {watchCycles ? (
+                  <ol className="mt-3 space-y-1.5">
+                    {watchCycles.cycles.map((cycle) => (
+                      <li
+                        key={cycle.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background/50 px-3 py-2 text-sm"
+                      >
+                        <span>
+                          Ciclo {cycle.cycleNumber}
+                          <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-[11px] text-muted">
+                            {cycle.cycleNumber === watchCycles.currentCycleNumber
+                              ? "Ciclo corrente"
+                              : "Storico"}
+                          </span>
+                        </span>
+                        <span className="text-muted">
+                          {cycle.progress} ep. ·{" "}
+                          {cycle.startedOn ? `inizio ${cycle.startedOn}` : "inizio —"} ·{" "}
+                          {cycle.completedOn ? `fine ${cycle.completedOn}` : "fine —"}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="mt-3 text-sm text-muted">Nessun ciclo registrato per questo titolo.</p>
+                )}
+                {entry.status === "COMPLETED" ? (
+                  !confirmRewatch ? (
+                    <div className="mt-3">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setConfirmRewatch(true)}
+                        disabled={saving}
+                      >
+                        Inizia rewatch
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="mt-3 rounded-lg border border-amber-400/40 bg-amber-950/20 p-3">
+                      <p className="text-sm text-amber-100">
+                        Verrà azzerato il progresso del record corrente e iniziato un nuovo ciclo. Lo storico dei cicli precedenti resta invariato.
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => void handleStartRewatch()}
+                          disabled={saving}
+                        >
+                          {saving ? "Avvio…" : "Confermi: inizia rewatch"}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirmRewatch(false)}
+                          disabled={saving}
+                        >
+                          Annulla
+                        </Button>
+                      </div>
+                    </div>
+                  )
+                ) : (
+                  <p className="mt-3 text-xs text-muted">
+                    Il rewatch si può iniziare quando lo stato è «Completato».
+                  </p>
+                )}
               </div>
 
               <div className="rounded-xl border border-border bg-background/40 p-4">

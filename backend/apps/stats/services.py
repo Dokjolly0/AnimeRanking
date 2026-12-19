@@ -226,7 +226,7 @@ def get_personal_stats(user) -> dict:
 
     entries = list(
         base.select_related("anime").prefetch_related(
-            "anime__genres", "anime__external_refs__rating"
+            "anime__genres", "anime__external_refs__rating", "cycles"
         )
     )
 
@@ -240,10 +240,14 @@ def get_personal_stats(user) -> dict:
     comparison_items: list[dict] = []
 
     for entry in entries:
-        episodes_watched += entry.progress
+        cycles = list(entry.cycles.all())
+        # Episodi complessivi: somma di tutti i cicli di visione tracciati
+        # (inclusi i rewatch); fallback al progresso corrente per dati legacy.
+        total_progress = sum(cycle.progress for cycle in cycles) if cycles else entry.progress
+        episodes_watched += total_progress
         if entry.anime.duration_minutes is not None:
-            estimated_minutes += entry.progress * entry.anime.duration_minutes
-        elif entry.progress > 0:
+            estimated_minutes += total_progress * entry.anime.duration_minutes
+        elif total_progress > 0:
             entries_without_duration += 1
         if entry.status == UserAnime.Status.COMPLETED:
             for genre in entry.anime.genres.all():
