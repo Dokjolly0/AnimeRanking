@@ -1,0 +1,52 @@
+# AnimeRank
+
+Anime tracker personale con ranking flessibili — web app self-hosted.
+
+> Stato: implementazione avviata secondo [`plan.md`](plan.md) v1.2. Il progetto è in sviluppo: la v0.1 (Tracker personale) è in costruzione.
+
+## Stack
+
+- **Frontend:** Next.js + TypeScript, Tailwind CSS + shadcn/ui
+- **Backend:** Django + API REST Django Ninja
+- **Autenticazione:** Django + `django-allauth`
+- **Database:** PostgreSQL
+- **Reverse proxy:** Caddy
+- **Deployment:** Docker Compose
+- **Test:** pytest + Playwright
+
+## Struttura
+
+```text
+anime-rank/
+  backend/      # Django: dominio, auth, admin, API OpenAPI
+  frontend/     # Next.js: solo presentazione
+  docs/         # documentazione operativa e ADR
+  tests/        # test di repository/documentazione
+  plan.md       # specifica funzionale e piano
+```
+
+## Documentazione
+
+- [`docs/README.md`](docs/README.md) — indice documentazione e processo ADR
+- [`docs/adr/README.md`](docs/adr/README.md) — decisioni architetturali
+- [`docs/development/backend.md`](docs/development/backend.md) — setup e test backend
+- [`plan.md`](plan.md) — specifica completa
+
+## Avvio rapido backend
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+pytest
+python manage.py check
+```
+
+Per creare il primo Super Admin: `python manage.py bootstrap_admin --username owner --email owner@example.com` (password richiesta in modo interattivo).
+
+## Test di repository
+
+```powershell
+python -m unittest discover -s tests -p "test_*.py"
+```
