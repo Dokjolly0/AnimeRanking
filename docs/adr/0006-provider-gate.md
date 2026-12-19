@@ -3,6 +3,7 @@
 - **Stato:** Proposta (gate aperto)
 - **Data:** 2026-12-19
 - **Decisione collegata:** §14 di [`plan.md`](../../plan.md)
+- **Esito implementazione (framework):** contratto `AnimeProvider`, `ProviderCapabilities`, DTO, registry, `ManualCatalogProvider`, `FakeProvider` e modelli `AnimeExternalRef`/`ExternalRating` implementati (`docs/development/providers.md`). Nessun provider esterno è approvato o registrato: il gate resta aperto. `CATALOG_PROVIDER=fake` è rifiutato in `config/settings/prod.py`.
 
 ## Contesto
 

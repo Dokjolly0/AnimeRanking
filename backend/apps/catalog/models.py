@@ -112,3 +112,68 @@ class AnimeTitle(models.Model):
 
     def __str__(self) -> str:
         return f"{self.anime_id}:{self.kind}:{self.title}"
+
+
+class AnimeExternalRef(models.Model):
+    """Mapping curato tra Anime interno e identificativo di un provider."""
+
+    anime = models.ForeignKey(Anime, on_delete=models.CASCADE, related_name="external_refs")
+    provider = models.CharField(max_length=50)
+    external_id = models.CharField(max_length=100)
+    source_url = models.URLField(max_length=500, blank=True)
+    fetched_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "anime_external_refs"
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "external_id"], name="uniq_anime_external_ref"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.provider}:{self.external_id} -> {self.anime_id}"
+
+
+class ExternalRating(models.Model):
+    """Ultimo snapshot consentito del punteggio esterno, su scala normalizzata 0–10."""
+
+    ref = models.OneToOneField(
+        AnimeExternalRef, on_delete=models.CASCADE, related_name="rating"
+    )
+    raw_score = models.DecimalField(max_digits=8, decimal_places=3, null=True, blank=True)
+    raw_scale_min = models.DecimalField(max_digits=8, decimal_places=3, null=True, blank=True)
+    raw_scale_max = models.DecimalField(max_digits=8, decimal_places=3, null=True, blank=True)
+    normalized_score = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    vote_count = models.PositiveBigIntegerField(null=True, blank=True)
+    popularity = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    fetched_at = models.DateTimeField()
+    expires_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "external_ratings"
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(normalized_score__isnull=True)
+                | Q(normalized_score__gte=0, normalized_score__lte=10),
+                name="external_rating_normalized_0_10",
+            ),
+            models.CheckConstraint(
+                condition=Q(raw_scale_min__isnull=True)
+                | Q(raw_scale_max__isnull=True)
+                | Q(raw_scale_max__gt=models.F("raw_scale_min")),
+                name="external_rating_scale_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(raw_score__isnull=True) | Q(raw_score__gte=0),
+                name="external_rating_raw_non_negative",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.ref.provider}:{self.ref.external_id}={self.normalized_score}"

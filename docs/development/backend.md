@@ -57,7 +57,7 @@ Variabili lette da `base.py`: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOW
 - `GET /api/v1/health/live` — `200 {"status":"ok"}`, pubblico, non tocca il database.
 - `GET /api/v1/health/ready` — verifica `SELECT 1` sul database; `200 {"status":"ok"}` oppure `503 {"status":"unavailable"}`, senza dettagli interni.
 - `GET /api/v1/me` — profilo dell'utente autenticato (`401` senza sessione).
-- `GET /api/v1/anime/search`, `GET /api/v1/anime/{id}`, `POST /api/v1/anime` — catalogo manuale, ricerca con cursore firmato, aggiunta rapida per il proprietario: vedi [`catalog.md`](catalog.md).
+- `GET /api/v1/anime/search`, `GET /api/v1/anime/{id}`, `POST /api/v1/anime` — catalogo manuale, ricerca con cursore firmato, aggiunta rapida per il proprietario: vedi [`catalog.md`](catalog.md) e [`providers.md`](providers.md) per `externalRating` e il gate provider.
 - Autenticazione, MFA, logout e logout-all: vedi [`auth.md`](auth.md).
 
 ## Auth in sintesi

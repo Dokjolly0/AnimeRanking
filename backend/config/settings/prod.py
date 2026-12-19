@@ -11,6 +11,9 @@ from .base import *  # noqa: F403
 
 DEBUG = False
 
+if os.environ.get("CATALOG_PROVIDER", "manual").strip() == "fake":
+    raise ImproperlyConfigured("CATALOG_PROVIDER=fake non è consentito in produzione.")
+
 
 def _require_env(name: str) -> str:
     value = os.environ.get(name, "").strip()

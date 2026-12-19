@@ -3,10 +3,13 @@ from __future__ import annotations
 from datetime import date
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.catalog.models import Anime, AnimeTitle, Genre
+from apps.catalog.models import Anime, AnimeExternalRef, AnimeTitle, ExternalRating, Genre
 from apps.catalog.normalization import normalize_title
+from apps.catalog.providers.base import ProviderRating
+from apps.catalog.rating_utils import normalize_external_score
 
 
 class CatalogPermissionError(PermissionError):
@@ -111,3 +114,75 @@ def create_manual_anime(
     if genres:
         anime.genres.set(genres)
     return anime
+
+
+@transaction.atomic
+def link_external_ref(
+    *,
+    anime: Anime,
+    provider: str,
+    external_id: str,
+    source_url: str = "",
+) -> AnimeExternalRef:
+    """Crea/aggiorna un mapping curato anime interno ↔ provider esterno.
+
+    Non fonde mai per solo titolo: un external_id già associato a un altro Anime
+    produce ``CatalogValidationError``.
+    """
+    provider = (provider or "").strip()
+    external_id = (external_id or "").strip()
+    if not provider or not external_id:
+        raise CatalogValidationError("provider ed external_id sono obbligatori.")
+    existing = AnimeExternalRef.objects.filter(
+        provider=provider, external_id=external_id
+    ).first()
+    if existing is not None and existing.anime_id != anime.pk:
+        raise CatalogValidationError("external_id già associato a un altro anime.")
+    if existing is not None:
+        if source_url and existing.source_url != source_url:
+            existing.source_url = source_url
+            existing.save(update_fields=["source_url", "updated_at"])
+        return existing
+    return AnimeExternalRef.objects.create(
+        anime=anime,
+        provider=provider,
+        external_id=external_id,
+        source_url=(source_url or "").strip(),
+    )
+
+
+@transaction.atomic
+def record_external_rating(
+    ref: AnimeExternalRef,
+    rating: ProviderRating,
+    *,
+    fetched_at=None,
+) -> ExternalRating:
+    """Salva l'ultimo snapshot di punteggio esterno per un mapping esistente."""
+    normalized = rating.normalized_score
+    if normalized is None:
+        normalized = normalize_external_score(
+            rating.raw_score, rating.raw_scale_min, rating.raw_scale_max
+        )
+    elif normalized < 0 or normalized > 10:
+        raise CatalogValidationError("normalized_score deve essere tra 0 e 10.")
+    when = rating.fetched_at or fetched_at or timezone.now()
+    if fetched_at is not None and rating.fetched_at is None:
+        when = fetched_at
+    rating_row, _ = ExternalRating.objects.update_or_create(
+        ref=ref,
+        defaults={
+            "raw_score": rating.raw_score,
+            "raw_scale_min": rating.raw_scale_min,
+            "raw_scale_max": rating.raw_scale_max,
+            "normalized_score": normalized,
+            "vote_count": rating.vote_count,
+            "popularity": rating.popularity,
+            "fetched_at": when,
+            "expires_at": rating.expires_at,
+        },
+    )
+    ref.fetched_at = when
+    ref.expires_at = rating.expires_at
+    ref.save(update_fields=["fetched_at", "expires_at", "updated_at"])
+    return rating_row

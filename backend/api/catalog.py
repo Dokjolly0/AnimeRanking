@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urlparse
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Prefetch
 from ninja import Field, Query, Router, Status
 from ninja.errors import HttpError
@@ -99,12 +100,23 @@ class AnimeSummary(APISchema):
     genres: list[GenreOut]
 
 
+class ExternalRatingOut(APISchema):
+    provider: str
+    score: float
+    vote_count: int | None = None
+    popularity: float | None = None
+    source_url: str | None = None
+    fetched_at: datetime
+    expires_at: datetime | None = None
+
+
 class AnimeDetail(AnimeSummary):
     synopsis: str
     end_date: date | None
     duration_minutes: int | None
     adult_content: bool
     titles: list[TitleOut]
+    external_rating: ExternalRatingOut | None = None
 
 
 class SearchResponse(APISchema):
@@ -117,6 +129,7 @@ def _prefetched_anime():
     return Anime.objects.prefetch_related(
         Prefetch("genres", queryset=Genre.objects.order_by("display_name")),
         "titles",
+        "external_refs__rating",
     )
 
 
@@ -141,6 +154,26 @@ def _summary(anime: Anime) -> AnimeSummary:
     )
 
 
+def _external_rating(anime: Anime) -> ExternalRatingOut | None:
+    for ref in anime.external_refs.all():
+        try:
+            rating = ref.rating
+        except (ObjectDoesNotExist, AttributeError):  # reverse OneToOne assente
+            continue
+        if rating.normalized_score is None:
+            continue
+        return ExternalRatingOut(
+            provider=ref.provider,
+            score=float(rating.normalized_score),
+            vote_count=rating.vote_count,
+            popularity=float(rating.popularity) if rating.popularity is not None else None,
+            source_url=ref.source_url or None,
+            fetched_at=rating.fetched_at,
+            expires_at=rating.expires_at,
+        )
+    return None
+
+
 def _detail(anime: Anime) -> AnimeDetail:
     return AnimeDetail(
         **_summary(anime).model_dump(by_alias=False),
@@ -152,6 +185,7 @@ def _detail(anime: Anime) -> AnimeDetail:
             TitleOut(kind=title.kind, title=title.title, locale=title.locale)
             for title in anime.titles.all()
         ],
+        external_rating=_external_rating(anime),
     )
 
 
